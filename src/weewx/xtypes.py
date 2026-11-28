@@ -1135,6 +1135,7 @@ class DailySummaries(XType):
     @staticmethod
     def get_series(obs_type, timespan, db_manager, aggregate_type=None, aggregate_interval=None,
                    **option_dict):
+        """Get a series from the daily summaries"""
 
         # We cannot use the daily summaries if there is no aggregation
         if not aggregate_type:
@@ -1146,7 +1147,8 @@ class DailySummaries(XType):
         if aggregate_type not in DailySummaries.common:
             raise weewx.UnknownAggregation(aggregate_type)
 
-        # Check to see whether we can use the daily summaries:
+        # Check to see whether we can use the daily summaries. An exception of
+        # type weewx.UnknownAggregation will be raised if we cannot.
         DailySummaries.check_eligibility(obs_type, timespan, db_manager, aggregate_type)
 
         # We also have to make sure the aggregation interval is either the length of a nominal
@@ -1353,13 +1355,13 @@ class XTypeTable(XType):
     @staticmethod
     def get_series(obs_type, timespan, db_manager, aggregate_type=None, aggregate_interval=None,
                    **option_dict):
-        """Get a series of an xtype, by using the main archive table. Works only for no
-        aggregation.
+        """Get a series of an xtype, which can be calculated directly from the main archive table.
+        Works only for no aggregation.
 
         Args:
             obs_type (str): The type to be calculated.
-            timespan (weeutil.weeutil.TimeSpan|tuple[int|float, int|float]): The time period over which the series
-                is to be calculated.
+            timespan (weeutil.weeutil.TimeSpan|tuple[int|float, int|float]): The time period over
+                which the series is to be calculated.
             db_manager (weewx.manager.Manager): An open database manager.
             aggregate_type (str|None): The type of aggregation to be used. This version does not
                 support aggregation, so it must be None.
@@ -1380,31 +1382,29 @@ class XTypeTable(XType):
             # added in the future.
             raise weewx.UnknownAggregation(aggregate_type)
 
-        else:
-            # No aggregation
+        # No aggregation. Proceed.
+        std_unit_system = None
 
-            std_unit_system = None
+        # Hit the database.
+        for record in db_manager.genBatchRecords(timespan[0], timespan[1]):
 
-            # Hit the database.
-            for record in db_manager.genBatchRecords(timespan[0], timespan[1]):
+            if std_unit_system:
+                if std_unit_system != record['usUnits']:
+                    raise weewx.UnsupportedFeature("Unit system cannot change "
+                                                   "within a series.")
+            else:
+                std_unit_system = record['usUnits']
 
-                if std_unit_system:
-                    if std_unit_system != record['usUnits']:
-                        raise weewx.UnsupportedFeature("Unit system cannot change "
-                                                       "within a series.")
-                else:
-                    std_unit_system = record['usUnits']
+            # Given a record, use the xtypes system to calculate a value:
+            try:
+                value = get_scalar(obs_type, record, db_manager)
+                data_vec.append(weewx.units.convertStd(value, std_unit_system)[0])
+            except weewx.CannotCalculate:
+                data_vec.append(None)
+            start_vec.append(record['dateTime'] - record['interval'] * 60)
+            stop_vec.append(record['dateTime'])
 
-                # Given a record, use the xtypes system to calculate a value:
-                try:
-                    value = get_scalar(obs_type, record, db_manager)
-                    data_vec.append(weewx.units.convertStd(value, std_unit_system)[0])
-                except weewx.CannotCalculate:
-                    data_vec.append(None)
-                start_vec.append(record['dateTime'] - record['interval'] * 60)
-                stop_vec.append(record['dateTime'])
-
-            unit, unit_group = weewx.units.getStandardUnitType(std_unit_system, obs_type)
+        unit, unit_group = weewx.units.getStandardUnitType(std_unit_system, obs_type)
 
         return (ValueTuple(start_vec, 'unix_epoch', 'group_time'),
                 ValueTuple(stop_vec, 'unix_epoch', 'group_time'),
@@ -1564,36 +1564,34 @@ class WindVec(XType):
         if aggregate_type:
             # Yes. Just use the regular series function. When it comes time to do the aggregation,
             # the specialized function WindVec.get_aggregate() (defined below), will be used.
-            xx = ArchiveTable.get_series(obs_type, timespan, db_manager, aggregate_type,
+            return ArchiveTable.get_series(obs_type, timespan, db_manager, aggregate_type,
                                            aggregate_interval, **option_dict)
-            return xx
 
-        else:
-            # No aggregation desired. However, we have will have to assemble the wind vector from
-            # its flattened types. This SQL select string will select the proper wind types
-            sql_str = 'SELECT dateTime, %s, %s, usUnits, interval FROM %s ' \
-                      'WHERE dateTime >= ? AND dateTime <= ?' \
-                      % (WindVec.windvec_types[obs_type][0], WindVec.windvec_types[obs_type][1],
-                         db_manager.table_name)
-            std_unit_system = None
+        # No aggregation requested. However, we have will have to assemble the wind vector from
+        # its flattened types. This SQL select string will select the proper wind types
+        sql_str = 'SELECT dateTime, %s, %s, usUnits, interval FROM %s ' \
+                  'WHERE dateTime >= ? AND dateTime <= ?' \
+                  % (WindVec.windvec_types[obs_type][0], WindVec.windvec_types[obs_type][1],
+                     db_manager.table_name)
+        std_unit_system = None
 
-            for record in db_manager.genSql(sql_str, timespan):
-                ts, magnitude, direction, unit_system, interval = record
-                if std_unit_system:
-                    if std_unit_system != unit_system:
-                        raise weewx.UnsupportedFeature(
-                            "Unit type cannot change within a time interval.")
-                else:
-                    std_unit_system = unit_system
+        for record in db_manager.genSql(sql_str, timespan):
+            ts, magnitude, direction, unit_system, interval = record
+            if std_unit_system:
+                if std_unit_system != unit_system:
+                    raise weewx.UnsupportedFeature(
+                        "Unit type cannot change within a time interval.")
+            else:
+                std_unit_system = unit_system
 
-                value = weeutil.weeutil.to_complex(magnitude, direction)
+            value = weeutil.weeutil.to_complex(magnitude, direction)
 
-                start_vec.append(ts - interval * 60)
-                stop_vec.append(ts)
-                data_vec.append(value)
+            start_vec.append(ts - interval * 60)
+            stop_vec.append(ts)
+            data_vec.append(value)
 
-            unit, unit_group = weewx.units.getStandardUnitType(std_unit_system, obs_type,
-                                                               aggregate_type)
+        unit, unit_group = weewx.units.getStandardUnitType(std_unit_system, obs_type,
+                                                           aggregate_type)
 
         return (ValueTuple(start_vec, 'unix_epoch', 'group_time'),
                 ValueTuple(stop_vec, 'unix_epoch', 'group_time'),
