@@ -19,7 +19,7 @@ import weewx.units
 import weewx.wxformulas
 import weewx.xtypes
 from parameters import start_ts, stop_ts, interval
-from weeutil.weeutil import TimeSpan, intervalgen
+from weeutil.weeutil import TimeSpan, intervalgen, isStartOfDay, startOfArchiveDay
 
 month_start_tt = (2010, 3, 1, 0, 0, 0, 0, 0, -1)
 month_stop_tt = (2010, 4, 1, 0, 0, 0, 0, 0, -1)
@@ -128,23 +128,6 @@ def test_get_series_archive_agg_rain_sum(config_dict):
     assert len(stop_vec[0]) == 30 + 1
     assert (["%.2f" % d for d in data_vec[0]], data_vec[1], data_vec[2]) \
                      == (["%.2f" % d for d in expected_daily_rain_sum], 'inch', 'group_rain')
-
-def test_get_series_archive_agg_rain_cum(config_dict):
-    """Test a series of daily cumulative rain totals, run against the main archive table."""
-    # Calculate the cumulative total daily rain
-    with weewx.manager.open_manager_with_config(config_dict, 'wx_binding') as db_manager:
-        start_vec, stop_vec, data_vec \
-            = weewx.xtypes.ArchiveTable.get_series('rain',
-                                                   TimeSpan(month_start_ts, month_stop_ts),
-                                                   db_manager,
-                                                   'cumulative',
-                                                   24 * 3600)
-    # March has 30 days.
-    assert len(start_vec[0]) == 30 + 1
-    assert len(stop_vec[0]) == 30 + 1
-    right_answer = functools.reduce(lambda v, x: v + [v[-1] + x], expected_daily_rain_sum, [0])[1:]
-    assert (["%.2f" % d for d in data_vec[0]], data_vec[1], data_vec[2]) \
-           ==   (["%.2f" % d for d in right_answer], 'inch', 'group_rain')
 
 def test_get_series_archive_windvec(config_dict):
     """Test a series of 'windvec', with no aggregation, run against the main archive table"""
@@ -447,7 +430,7 @@ compared_types = sorted(weewx.xtypes.ArchiveTable._fast_aggregate_types
 
 
 @pytest.mark.parametrize('obs_type', ['outTemp', 'rain', 'wind'])
-@pytest.mark.parametrize('aggregate_type', compared_types + ['cumulative'])
+@pytest.mark.parametrize('aggregate_type', compared_types)
 def test_get_series_archive_agg_paged(config_dict, monkeypatch, obs_type, aggregate_type):
     """The paged fast path of ArchiveTable.get_series() must give the same results as the
     per-bucket fallback, no matter what the page span is."""
@@ -689,3 +672,105 @@ def test_get_series_archive_agg_unknown_type(config_dict):
     with weewx.manager.open_manager_with_config(config_dict, 'wx_binding') as db_manager:
         with pytest.raises(weewx.UnknownAggregation):
             _get_hourly_series(db_manager, 'fooBar', 'avg')
+
+
+def _assert_cumulative(config_dict, obs_type, timespan, aggregate_interval):
+    """Get a 'cumulative' series, and check that every value is the total of the type from the
+    start of the archive day containing the stop of its bucket, up to that stop.
+
+    Returns:
+        tuple(ValueTuple, ValueTuple, ValueTuple): The series.
+    """
+    with weewx.manager.open_manager_with_config(config_dict, 'wx_binding') as db_manager:
+        start_vec, stop_vec, data_vec = weewx.xtypes.get_series(obs_type, timespan, db_manager,
+                                                                'cumulative', aggregate_interval)
+        sum_series = weewx.xtypes.get_series(obs_type, timespan, db_manager,
+                                             'sum', aggregate_interval)
+        expected = []
+        for stop in stop_vec[0]:
+            day_span = TimeSpan(startOfArchiveDay(stop), stop)
+            expected.append(weewx.xtypes.get_aggregate(obs_type, day_span, 'sum',
+                                                       db_manager)[0] or 0)
+
+    # The time vectors are those of the 'sum' series, as are the units
+    assert start_vec == sum_series[0]
+    assert stop_vec == sum_series[1]
+    assert (data_vec[1], data_vec[2]) == (sum_series[2][1], sum_series[2][2])
+    assert len(data_vec[0]) == len(stop_vec[0])
+    assert data_vec[0] == pytest.approx(expected, abs=1e-6)
+    return start_vec, stop_vec, data_vec
+
+
+def test_get_series_cumulative_whole_month(config_dict):
+    """A cumulative rain series over a month restarts at zero on every midnight, and the value of
+    the last bucket of a day is the total rain of that day."""
+    start_vec, stop_vec, data_vec = _assert_cumulative(
+        config_dict, 'rain', TimeSpan(month_start_ts, month_stop_ts), 3600)
+
+    # March has 31 days, less one hour for the DST change.
+    assert len(data_vec[0]) == 31 * 24 - 1
+    assert (data_vec[1], data_vec[2]) == ('inch', 'group_rain')
+    # Within a day, the series never decreases. Only a bucket that starts a new day can.
+    for prev, curr, start in zip(data_vec[0], data_vec[0][1:], start_vec[0][1:]):
+        if not isStartOfDay(start):
+            assert curr >= prev
+    # The buckets ending on midnight hold the daily totals.
+    daily_totals = [value for stop, value in zip(stop_vec[0], data_vec[0])
+                    if isStartOfDay(stop)]
+    assert ["%.2f" % d for d in daily_totals] == ["%.2f" % d for d in expected_daily_rain_sum]
+
+
+def test_get_series_cumulative_carry_in(config_dict):
+    """When the window does not start on a midnight, the rain that fell since the preceding
+    midnight is carried into the first bucket. The series then restarts at the next midnight."""
+    # The window begins at 22:00, in the middle of a rain event that spans midnight.
+    start = int(time.mktime((2010, 3, 2, 22, 0, 0, 0, 0, -1)))
+    stop = int(time.mktime((2010, 3, 3, 12, 0, 0, 0, 0, -1)))
+    midnight = int(time.mktime((2010, 3, 3, 0, 0, 0, 0, 0, -1)))
+    start_vec, stop_vec, data_vec = _assert_cumulative(config_dict, 'rain',
+                                                       TimeSpan(start, stop), 3600)
+    assert len(data_vec[0]) == 14
+
+    with weewx.manager.open_manager_with_config(config_dict, 'wx_binding') as db_manager:
+        carry = weewx.xtypes.get_aggregate('rain', TimeSpan(start - 22 * 3600, start), 'sum',
+                                           db_manager)[0]
+        first_sum = weewx.xtypes.get_series('rain', TimeSpan(start, start + 3600), db_manager,
+                                            'sum', 3600)[2][0][0]
+        next_sum = weewx.xtypes.get_series('rain', TimeSpan(midnight, midnight + 3600),
+                                           db_manager, 'sum', 3600)[2][0][0]
+    # Make sure that this test actually tests something: rain fell before the window, and
+    # again after midnight.
+    assert carry > 0
+    assert next_sum > 0
+    assert data_vec[0][0] == pytest.approx(carry + first_sum, abs=1e-6)
+    # The bucket that ends on midnight closes the previous day. The next bucket restarts the total.
+    i = stop_vec[0].index(midnight)
+    assert data_vec[0][i] > carry
+    assert data_vec[0][i + 1] == pytest.approx(next_sum, abs=1e-6)
+
+
+def test_get_series_cumulative_null(config_dict):
+    """A bucket without data does not change the running total, and does not make it null."""
+    # This time span includes a null for outTemp at 0330. Type outTemp is not a meaningful
+    # one to accumulate, but it does have a null.
+    start = int(time.mktime((2010, 3, 2, 2, 0, 0, 0, 0, -1)))
+    stop = int(time.mktime((2010, 3, 2, 5, 0, 0, 0, 0, -1)))
+    null_ts = 1267529400
+    start_vec, stop_vec, data_vec = _assert_cumulative(config_dict, 'outTemp',
+                                                       TimeSpan(start, stop), 1800)
+    assert None not in data_vec[0]
+    i = stop_vec[0].index(null_ts)
+    assert data_vec[0][i] == pytest.approx(data_vec[0][i - 1], abs=1e-6)
+    assert data_vec[0][i + 1] > data_vec[0][i]
+
+
+def test_get_series_cumulative_unknown_aggregation(config_dict):
+    """Cumulative only handles the aggregation type 'cumulative'."""
+    with weewx.manager.open_manager_with_config(config_dict, 'wx_binding') as db_manager:
+        for aggregate_type in (None, 'sum', 'avg'):
+            with pytest.raises(weewx.UnknownAggregation):
+                weewx.xtypes.Cumulative.get_series('rain',
+                                                   TimeSpan(month_start_ts, month_stop_ts),
+                                                   db_manager,
+                                                   aggregate_type,
+                                                   3600)

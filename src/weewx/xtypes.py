@@ -290,12 +290,6 @@ class ArchiveTable(XType):
             # Return a series with aggregation
             unit, unit_group = None, None
 
-            if aggregate_type == 'cumulative':
-                do_aggregate = 'sum'
-                total = 0
-            else:
-                do_aggregate = aggregate_type
-
             # Precompute the time span of each aggregation bucket, applying the same
             # first_timestamp/last_timestamp skip logic used by the (possible) fallback, per-bucket
             # loop below.
@@ -310,7 +304,7 @@ class ArchiveTable(XType):
             use_fast_path = False
             # Find an appropriate fast path algorithm for this aggregation, or None if it cannot
             # be done. Variable `gen_aggregates` will be a generator function
-            gen_aggregates = ArchiveTable._get_fast_path(obs_type, do_aggregate,
+            gen_aggregates = ArchiveTable._get_fast_path(obs_type, aggregate_type,
                                                          aggregate_interval, db_manager)
             if gen_aggregates:
                 # Fast path possible: calculate the series in pages (each page being a run of
@@ -319,7 +313,7 @@ class ArchiveTable(XType):
                 # returns its rows to be aggregated in memory. Either strategy uses only a handful
                 # of queries, while keeping memory use bounded. The call returns an appropriate
                 # generator object.
-                agg_gen = gen_aggregates(obs_type, do_aggregate, buckets, db_manager,
+                agg_gen = gen_aggregates(obs_type, aggregate_type, buckets, db_manager,
                                          ArchiveTable.series_page_span)
                 std_unit_system = None
                 # Consume the generator object. If obs_type is not a literal column in the archive
@@ -331,16 +325,11 @@ class ArchiveTable(XType):
                     for stamp, value, std_unit_system in agg_gen:
                         start_vec.append(stamp[0])
                         stop_vec.append(stamp[1])
-                        if aggregate_type == 'cumulative':
-                            if value is not None:
-                                total += value
-                            data_vec.append(total)
-                        else:
-                            data_vec.append(value)
+                        data_vec.append(value)
                     # We succeeded.
                     use_fast_path = True
                     unit, unit_group = weewx.units.getStandardUnitType(std_unit_system, obs_type,
-                                                                       do_aggregate)
+                                                                       aggregate_type)
                 except weewx.UnknownType:
                     # The type does not exist in the database. We can't use the page algorithm.
                     pass
@@ -351,7 +340,7 @@ class ArchiveTable(XType):
                 for stamp in buckets:
                     try:
                         # Get the aggregate as a ValueTuple
-                        agg_vt = get_aggregate(obs_type, stamp, do_aggregate, db_manager,
+                        agg_vt = get_aggregate(obs_type, stamp, aggregate_type, db_manager,
                                                **option_dict)
                     except weewx.CannotCalculate:
                         # Function get_aggregate() should not raise CannotCalculate. But, just
@@ -365,12 +354,7 @@ class ArchiveTable(XType):
                         unit, unit_group = agg_vt[1], agg_vt[2]
                     start_vec.append(stamp[0])
                     stop_vec.append(stamp[1])
-                    if aggregate_type == 'cumulative':
-                        if agg_vt[0] is not None:
-                            total += agg_vt[0]
-                        data_vec.append(total)
-                    else:
-                        data_vec.append(agg_vt[0])
+                    data_vec.append(agg_vt[0])
 
         else:
 
@@ -1771,8 +1755,62 @@ class WindVecDaily(XType):
         return weewx.units.ValueTuple(value, t, g)
 
 
+class Cumulative(XType):
+    """Calculate a running total of a type, which restarts at zero every midnight.
+
+    This is a map (scan) over a series, not a reduction, so it is built on top of two
+    ordinary 'sum' reductions:
+
+    1. A series of per-bucket sums over the requested timespan.
+    2. A single sum from the preceding midnight up to the start of the window (the "carry-in"),
+       used as the initial value when the window does not start on a midnight.
+    """
+
+    @staticmethod
+    def get_series(obs_type, timespan, db_manager, aggregate_type=None,
+                   aggregate_interval=None, **option_dict):
+
+        if aggregate_type != 'cumulative':
+            raise weewx.UnknownAggregation(aggregate_type)
+
+        startstamp, stopstamp = timespan
+
+        # Stage 1: an ordinary reduction. Goes through the normal dispatcher, so any XType
+        # that can do a 'sum' series (ArchiveTable, DailySummaries, calculated types, ...) works.
+        start_vt, stop_vt, sum_vt = get_series(obs_type, timespan, db_manager,
+                                               'sum', aggregate_interval, **option_dict)
+
+        # Stage 2: Another reduction: the total from the most recent midnight
+        # up to the start of the window. If the window starts on a midnight, it is zero.
+        sod = weeutil.weeutil.startOfDay(startstamp)
+        carry = 0
+        if sod < startstamp:
+            carry_vt = get_aggregate(obs_type, weeutil.weeutil.TimeSpan(sod, startstamp),
+                                     'sum', db_manager, **option_dict)
+            carry = carry_vt[0] or 0
+
+        # Stage 3: the scan. Same number of points out as in. A bucket belongs to the archive
+        # day containing its stop time, so a record stamped exactly at midnight closes the
+        # previous day.
+        total = carry
+        current_day = weeutil.weeutil.startOfArchiveDay(startstamp)
+        data_vec = []
+        for stop, value in zip(stop_vt[0], sum_vt[0]):
+            stop_day = weeutil.weeutil.startOfArchiveDay(stop)
+            if stop_day != current_day:
+                # Crossed midnight. Reset.
+                total = 0
+                current_day = stop_day
+            if value is not None:
+                total += value
+            data_vec.append(total)
+
+        return start_vt, stop_vt, ValueTuple(data_vec, sum_vt[1], sum_vt[2])
+
+
 # Add instantiated versions to the extension list. Order matters. We want the highly-specialized
 # versions first, because they might offer optimizations.
+xtypes.append(Cumulative())
 xtypes.append(WindVecDaily())
 xtypes.append(WindVec())
 xtypes.append(AggregateHeatCool())
