@@ -292,6 +292,11 @@ idea for any plot longer than a day. By setting this option, you can
 include `avg`, `count`, `cumulative`, `diff`, `last`, `max`, `min`, `sum`,
 and `tderiv`.
 
+The `cumulative` aggregation resets at local midnight. If the plot starts partway through a day,
+the first day's cumulative values start at the beginning of the plot, without including earlier
+values from that day. Aggregation buckets are split at midnight so each day's total resets at the
+correct boundary.
+
 #### color
 
 This option is to override the color for an individual line. Optional.

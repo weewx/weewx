@@ -1758,12 +1758,12 @@ class WindVecDaily(XType):
 class Cumulative(XType):
     """Calculate a running total of a type, which restarts at zero every midnight.
 
-    This is a map (scan) over a series, not a reduction, so it is built on top of two
-    ordinary 'sum' reductions:
+    This is different from an ordinary "aggregation". Normally, an aggregate performs a reduction:
+    It reduces the number of points over an aggregation interval to a single value: the maximum,
+    sum, or some other property of the interval.
 
-    1. A series of per-bucket sums over the requested timespan.
-    2. A single sum from the preceding midnight up to the start of the window (the "carry-in"),
-       used as the initial value when the window does not start on a midnight.
+    This algorithm is a map, not a reduction. It transforms a series into a cumulative value,
+    resetting at midnight of each day.
     """
 
     @staticmethod
@@ -1774,38 +1774,36 @@ class Cumulative(XType):
             raise weewx.UnknownAggregation(aggregate_type)
 
         startstamp, stopstamp = timespan
-
-        # Stage 1: an ordinary reduction. Goes through the normal dispatcher, so any XType
-        # that can do a 'sum' series (ArchiveTable, DailySummaries, calculated types, ...) works.
-        start_vt, stop_vt, sum_vt = get_series(obs_type, timespan, db_manager,
-                                               'sum', aggregate_interval, **option_dict)
-
-        # Stage 2: Another reduction: the total from the most recent midnight
-        # up to the start of the window. If the window starts on a midnight, it is zero.
-        sod = weeutil.weeutil.startOfDay(startstamp)
-        carry = 0
-        if sod < startstamp:
-            carry_vt = get_aggregate(obs_type, weeutil.weeutil.TimeSpan(sod, startstamp),
-                                     'sum', db_manager, **option_dict)
-            carry = carry_vt[0] or 0
-
-        # Stage 3: the scan. Same number of points out as in. A bucket belongs to the archive
-        # day containing its stop time, so a record stamped exactly at midnight closes the
-        # previous day.
-        total = carry
-        current_day = weeutil.weeutil.startOfArchiveDay(startstamp)
+        start_vec = []
+        stop_vec = []
         data_vec = []
-        for stop, value in zip(stop_vt[0], sum_vt[0]):
-            stop_day = weeutil.weeutil.startOfArchiveDay(stop)
-            if stop_day != current_day:
-                # Crossed midnight. Reset.
-                total = 0
-                current_day = stop_day
-            if value is not None:
-                total += value
-            data_vec.append(total)
+        unit = unit_group = None
 
-        return start_vt, stop_vt, ValueTuple(data_vec, sum_vt[1], sum_vt[2])
+        # Generate the sum series one local day at a time. This both resets the running total at
+        # midnight and prevents an aggregation bucket from straddling midnight.
+        for day_span in weeutil.weeutil.genDaySpans(startstamp, stopstamp):
+            day_start = max(startstamp, day_span.start)
+            day_stop = min(stopstamp, day_span.stop)
+            day_start_vt, day_stop_vt, sum_vt = get_series(
+                obs_type, weeutil.weeutil.TimeSpan(day_start, day_stop), db_manager,
+                'sum', aggregate_interval, **option_dict)
+
+            if unit is None:
+                unit, unit_group = sum_vt[1], sum_vt[2]
+            elif sum_vt[1] is not None and (unit != sum_vt[1] or unit_group != sum_vt[2]):
+                raise weewx.UnsupportedFeature("Cannot change units within a series.")
+
+            total = 0
+            for start, stop, value in zip(day_start_vt[0], day_stop_vt[0], sum_vt[0]):
+                if value is not None:
+                    total += value
+                start_vec.append(start)
+                stop_vec.append(stop)
+                data_vec.append(total)
+
+        return (ValueTuple(start_vec, 'unix_epoch', 'group_time'),
+                ValueTuple(stop_vec, 'unix_epoch', 'group_time'),
+                ValueTuple(data_vec, unit, unit_group))
 
 
 # Add instantiated versions to the extension list. Order matters. We want the highly-specialized

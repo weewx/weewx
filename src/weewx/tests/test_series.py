@@ -676,7 +676,8 @@ def test_get_series_archive_agg_unknown_type(config_dict):
 
 def _assert_cumulative(config_dict, obs_type, timespan, aggregate_interval):
     """Get a 'cumulative' series, and check that every value is the total of the type from the
-    start of the archive day containing the stop of its bucket, up to that stop.
+    later of the requested start and the start of the archive day containing the bucket's stop,
+    up to that stop.
 
     Returns:
         tuple(ValueTuple, ValueTuple, ValueTuple): The series.
@@ -688,15 +689,14 @@ def _assert_cumulative(config_dict, obs_type, timespan, aggregate_interval):
                                              'sum', aggregate_interval)
         expected = []
         for stop in stop_vec[0]:
-            day_span = TimeSpan(startOfArchiveDay(stop), stop)
+            day_span = TimeSpan(max(timespan[0], startOfArchiveDay(stop)), stop)
             expected.append(weewx.xtypes.get_aggregate(obs_type, day_span, 'sum',
                                                        db_manager)[0] or 0)
 
-    # The time vectors are those of the 'sum' series, as are the units
-    assert start_vec == sum_series[0]
-    assert stop_vec == sum_series[1]
+    # The units are those of the 'sum' series. The time vectors may differ when a bucket has to
+    # be split at midnight.
     assert (data_vec[1], data_vec[2]) == (sum_series[2][1], sum_series[2][2])
-    assert len(data_vec[0]) == len(stop_vec[0])
+    assert len(start_vec[0]) == len(stop_vec[0]) == len(data_vec[0])
     assert data_vec[0] == pytest.approx(expected, abs=1e-6)
     return start_vec, stop_vec, data_vec
 
@@ -721,8 +721,7 @@ def test_get_series_cumulative_whole_month(config_dict):
 
 
 def test_get_series_cumulative_carry_in(config_dict):
-    """When the window does not start on a midnight, the rain that fell since the preceding
-    midnight is carried into the first bucket. The series then restarts at the next midnight."""
+    """When the window does not start on a midnight, accumulation starts at the window start."""
     # The window begins at 22:00, in the middle of a rain event that spans midnight.
     start = int(time.mktime((2010, 3, 2, 22, 0, 0, 0, 0, -1)))
     stop = int(time.mktime((2010, 3, 3, 12, 0, 0, 0, 0, -1)))
@@ -736,17 +735,51 @@ def test_get_series_cumulative_carry_in(config_dict):
                                            db_manager)[0]
         first_sum = weewx.xtypes.get_series('rain', TimeSpan(start, start + 3600), db_manager,
                                             'sum', 3600)[2][0][0]
+        through_midnight = weewx.xtypes.get_aggregate('rain', TimeSpan(start, midnight), 'sum',
+                                                      db_manager)[0]
         next_sum = weewx.xtypes.get_series('rain', TimeSpan(midnight, midnight + 3600),
                                            db_manager, 'sum', 3600)[2][0][0]
-    # Make sure that this test actually tests something: rain fell before the window, and
-    # again after midnight.
+    # Make sure that this test actually tests something: rain fell before the window, in the
+    # window, and again after midnight.
     assert carry > 0
+    assert first_sum > 0
     assert next_sum > 0
-    assert data_vec[0][0] == pytest.approx(carry + first_sum, abs=1e-6)
+    assert data_vec[0][0] == pytest.approx(first_sum, abs=1e-6)
     # The bucket that ends on midnight closes the previous day. The next bucket restarts the total.
     i = stop_vec[0].index(midnight)
-    assert data_vec[0][i] > carry
+    assert data_vec[0][i] == pytest.approx(through_midnight, abs=1e-6)
     assert data_vec[0][i + 1] == pytest.approx(next_sum, abs=1e-6)
+
+
+def test_get_series_cumulative_bucket_crosses_midnight(config_dict):
+    """An aggregation bucket is shortened at midnight so the cumulative total can reset there."""
+    start = int(time.mktime((2010, 3, 2, 22, 30, 0, 0, 0, -1)))
+    stop = int(time.mktime((2010, 3, 3, 1, 30, 0, 0, 0, -1)))
+    midnight = int(time.mktime((2010, 3, 3, 0, 0, 0, 0, 0, -1)))
+
+    start_vec, stop_vec, data_vec = _assert_cumulative(config_dict, 'rain', TimeSpan(start, stop),
+                                                       3600)
+
+    assert start_vec[0] == [start, start + 3600, midnight, midnight + 3600]
+    assert stop_vec[0] == [start + 3600, midnight, midnight + 3600, stop]
+    with weewx.manager.open_manager_with_config(config_dict, 'wx_binding') as db_manager:
+        next_sum = weewx.xtypes.get_aggregate('rain', TimeSpan(midnight, midnight + 3600), 'sum',
+                                              db_manager)[0]
+    assert data_vec[0][2] == pytest.approx(next_sum, abs=1e-6)
+
+
+def test_get_series_cumulative_interval_longer_than_day(config_dict):
+    """An interval longer than a day still produces one cumulative bucket per local day."""
+    start = int(time.mktime((2010, 3, 2, 22, 0, 0, 0, 0, -1)))
+    midnight_1 = int(time.mktime((2010, 3, 3, 0, 0, 0, 0, 0, -1)))
+    midnight_2 = int(time.mktime((2010, 3, 4, 0, 0, 0, 0, 0, -1)))
+    stop = int(time.mktime((2010, 3, 4, 1, 0, 0, 0, 0, -1)))
+
+    start_vec, stop_vec, data_vec = _assert_cumulative(
+        config_dict, 'rain', TimeSpan(start, stop), 2 * 24 * 3600)
+
+    assert start_vec[0] == [start, midnight_1, midnight_2]
+    assert stop_vec[0] == [midnight_1, midnight_2, stop]
 
 
 def test_get_series_cumulative_null(config_dict):
