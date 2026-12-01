@@ -62,7 +62,21 @@ class XType:
             aggregate_type (str|None): The type of aggregation to be used, if any
             aggregate_interval (float|int|str): The aggregation interval, if aggregation is used
             option_dict(dict): A dictionary containing optional values
-          """
+
+        Returns:
+            tuple[ValueTuple, ValueTuple, ValueTuple]: A 3-way tuple of
+                (start times, stop times, data values), all as ValueTuples.
+
+                - The start and stop times are lists of `int|float` with unit 'unix_epoch'
+                  and unit group 'group_time'.
+                - The data values are a list of `int|float|bool|None` in the unit and
+                  unit group of the observation type.
+
+        Raises:
+            weewx.UnknownType: If `obs_type` is not in the archive table.
+            weewx.UnknownAggregation: If the requested aggregation is not supported.
+            weewx.UnsupportedFeature: If the unit system changes within the series.
+        """
         raise weewx.UnknownType
 
     def get_aggregate(self, obs_type, timespan, aggregate_type, db_manager, **option_dict):
