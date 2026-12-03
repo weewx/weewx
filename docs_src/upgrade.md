@@ -42,6 +42,39 @@ upgrade the configuration file `/etc/weewx/other.conf`:
 sudo weectl station upgrade --config=/etc/weewx/other.conf
 ```
 
+## Upgrading to V5.7
+
+### Cumulative plots have changed
+
+Previously, cumulative plots started at zero at the beginning of the plot, then
+climbed from there. Now they can be zeroed out at midnight, or the start of a
+week, month, or year. However, they are configured differently.
+
+<div class="wide-table">
+  <table>
+    <tr class="first_row">
+      <td style='width:50%'>V5.6 and earlier</td>
+      <td>V5.7 and later</td>
+    </tr>
+    <tr class="tty">
+      <td>    [[[day_cumulative_rain]]]
+        yscale = None, None, 0.02
+        [[[[rain]]]]
+            aggregate_type = cumulative
+            label = Rain (cumulative total)
+</td>
+      <td>    [[[day_cumulative_rain]]]
+        yscale = None, None, 0.02
+        [[[[rain]]]]
+            function = cumulative
+            label = Rain (cumulative total)
+</td>
+    </tr>
+  </table>
+</div>
+
+More details on [cumulative plots](./custom/image-generator#cumulative-plots) in the Customization Guide.
+
 ## Upgrading to V5.6
 
 ### XTypes with their own `get_aggregate()`

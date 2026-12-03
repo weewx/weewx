@@ -289,18 +289,26 @@ Required if `aggregate_type` has been set.
 The default is to plot every data point, but this is probably not a good
 idea for any plot longer than a day. By setting this option, you can
 *aggregate* data by a set time interval. Available aggregation types
-include `avg`, `count`, `cumulative`, `diff`, `last`, `max`, `min`, `sum`,
+include `avg`, `count`, `diff`, `last`, `max`, `min`, `sum`,
 and `tderiv`.
-
-The `cumulative` aggregation resets at local midnight. If the plot starts partway through a day,
-the first day's cumulative values start at the beginning of the plot, without including earlier
-values from that day. Aggregation buckets are split at midnight so each day's total resets at the
-correct boundary.
 
 #### color
 
 This option is to override the color for an individual line. Optional.
 Default is to use the color in [`chart_line_colors`](#chart_line_colors).
+
+#### cumulative_reset
+
+Option `cumulative_reset` controls when the cumulative values are zeroed out. 
+See also [`function`](#function).
+
+| `cumulative_reset` | Meaning                           |
+|--------------------|-----------------------------------|
+| `midnight`         | Reset total at midnight (default) |
+| `week`             | Reset total at start of week      |
+| `month`            | Reset total at start of month     |
+| `year`             | Reset total at start of year      |
+
 
 #### data_type
 
@@ -313,6 +321,12 @@ Optional. The default is to use the section name.
 
 This option is to override the fill color for a bar chart. Optional.
 Default is to use the color in [`chart_fill_colors`](#chart_fill_colors).
+
+#### function
+
+A function can be applied to the data after aggregation. Currently, the only
+offered function is `cumulative`, but others could be added in the future.
+You may also want to specify option [`cumulative_reset`](#cumulative_reset) as well.
 
 #### label
 

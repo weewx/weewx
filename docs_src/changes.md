@@ -7,6 +7,10 @@ Added the actions `weectl report enable NAME` and `weectl report disable NAME`.
 They turn a report on or off by setting option `enable` in the report's section
 of `weewx.conf`, without the need to edit the file by hand.
 
+Cumulative plots have become more comprehensive, with the ability to reset the
+total at midnight, start of a week, month, or year. 
+
+
 ### 5.6.0 21-Nov-2026
 
 Improved the performance of `weewx.xtypes.ArchiveTable.get_series()` for

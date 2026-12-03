@@ -7,6 +7,7 @@
 """User-defined extensions to the WeeWX type system"""
 
 import datetime
+import logging
 import time
 import math
 
@@ -16,8 +17,10 @@ import weewx
 import weewx.accum
 import weewx.units
 import weewx.wxformulas
-from weeutil.weeutil import isStartOfDay, to_float
+from weeutil.weeutil import isStartOfDay, to_float, to_int, TimeSpan
 from weewx.units import ValueTuple
+
+log = logging.getLogger(__name__)
 
 # A list holding the type extensions. Each entry should be a subclass of XType, defined below.
 xtypes = []
@@ -1770,55 +1773,75 @@ class WindVecDaily(XType):
 
 
 class Cumulative(XType):
-    """Calculate a running total of a type, which restarts at zero every midnight.
-
-    This is different from an ordinary "aggregation". Normally, an aggregate performs a reduction:
-    It reduces the number of points over an aggregation interval to a single value: the maximum,
-    sum, or some other property of the interval.
-
-    This algorithm is a map, not a reduction. It transforms a series into a cumulative value,
-    resetting at midnight of each day.
+    """Calculate a running total of a type, which restarts at zero at a "reset" time (typically
+    midnight, or the start of a week, month, or year).
     """
 
-    @staticmethod
-    def get_series(obs_type, timespan, db_manager, aggregate_type=None,
+    def get_series(self, obs_type, timespan, db_manager, aggregate_type=None,
                    aggregate_interval=None, **option_dict):
 
-        if aggregate_type != 'cumulative':
-            raise weewx.UnknownAggregation(aggregate_type)
+        # We only know how to do 'cumulative' functions. Ignore the rest.
+        func = option_dict.get('function')
+        if not func or func.lower() != 'cumulative':
+            raise weewx.UnknownAggregation(func)
+
+        if weewx.debug and aggregate_type and aggregate_type != 'sum':
+            log.debug("Cumulative function is using an aggregate type other than 'sum'. "
+                      "Are you sure this is what you want?")
 
         startstamp, stopstamp = timespan
-        start_vec = []
-        stop_vec = []
-        data_vec = []
-        unit = unit_group = None
 
-        # Generate the sum series one local day at a time. This both resets the running total at
-        # midnight and prevents an aggregation bucket from straddling midnight.
-        for day_span in weeutil.weeutil.genDaySpans(startstamp, stopstamp):
-            day_start = max(startstamp, day_span.start)
-            day_stop = min(stopstamp, day_span.stop)
-            day_start_vt, day_stop_vt, sum_vt = get_series(
-                obs_type, weeutil.weeutil.TimeSpan(day_start, day_stop), db_manager,
-                'sum', aggregate_interval, **option_dict)
+        # Find an appropriate function to return the reset time.
+        reset = option_dict.get('cumulative_reset', 'midnight')
+        if reset == 'midnight':
+            period_start = weeutil.weeutil.startOfArchiveDay
+        elif reset == 'week':
+            week_start = to_int(option_dict.get('week_start', 6))
+            def period_start(ts):
+                return weeutil.weeutil.archiveWeekSpan(ts, week_start).start
+        elif reset == 'month':
+            def period_start(ts):
+                return weeutil.weeutil.archiveMonthSpan(ts).start
+        elif reset == 'year':
+            def period_start(ts):
+                return weeutil.weeutil.archiveYearSpan(ts).start
+        else:
+            raise ValueError("Unknown value for reset: %s" % reset)
 
-            if unit is None:
-                unit, unit_group = sum_vt[1], sum_vt[2]
-            elif sum_vt[1] is not None and (unit != sum_vt[1] or unit_group != sum_vt[2]):
-                raise weewx.UnsupportedFeature("Cannot change units within a series.")
+        # We may have to go back in time to calculate the cumulative value at the start of the
+        # plot domain.
+        fullspan = TimeSpan(period_start(startstamp), stopstamp)
 
-            total = 0
-            for start, stop, value in zip(day_start_vt[0], day_stop_vt[0], sum_vt[0]):
-                if value is not None:
-                    total += value
-                start_vec.append(start)
-                stop_vec.append(stop)
-                data_vec.append(total)
+        # Remove 'function' to avoid infinite recursion:
+        new_options = {k: v for k, v in option_dict.items() if k != 'function'}
 
-        return (ValueTuple(start_vec, 'unix_epoch', 'group_time'),
-                ValueTuple(stop_vec, 'unix_epoch', 'group_time'),
-                ValueTuple(data_vec, unit, unit_group))
+        # Time to get the data.
+        start_vec, stop_vec, data_vec = get_series(obs_type, fullspan, db_manager,
+                                                   aggregate_type, aggregate_interval,
+                                                   **new_options)
+        total = 0
+        start_series = []
+        stop_series = []
+        total_series = []
+        current = None
 
+        # Now go through the data, resetting the cumulated value as necessary
+        for start, stop, value in zip(start_vec[0], stop_vec[0], data_vec[0]):
+            period = period_start(stop)
+            if period != current:
+                total = 0
+                current = period
+            if value is not None:
+                total += value
+            # Do not save any points before the start of the timespan
+            if stop > startstamp:
+                start_series.append(start)
+                stop_series.append(stop)
+                total_series.append(total)
+
+        return (ValueTuple(start_series, start_vec[1], start_vec[2]),
+                ValueTuple(stop_series, stop_vec[1], stop_vec[2]),
+                ValueTuple(total_series, data_vec[1], data_vec[2]))
 
 # Add instantiated versions to the extension list. Order matters. We want the highly-specialized
 # versions first, because they might offer optimizations.

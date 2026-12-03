@@ -326,6 +326,59 @@ includes daily, weekly, monthly, and yearly progressive wind plots), a
 small compass rose will be put in the lower-left corner of the image to
 show the orientation of North.
 
+## Cumulative plots
+
+A useful plot for rain is `cumulative`. For example, given a day's rain that
+looks like this:
+
+
+![Day rain](../images/dayrain.png)
+
+a plot of cumulative values would look like this:
+
+![Cumulative rain](../images/day_cumulative_rain.png)
+
+This is the entry you need under `[[day_images]]` to make the plot:
+
+```ini
+    [[[day_cumulative_rain]]]               # 1
+        [[[[rain]]]]                        # 2
+            function = cumulative           # 3
+            cumulative_reset = midnight     # 4
+            label = Rain (cumulative total)
+```
+
+Let's go through it line-by-line:
+
+1. This is the root name of the plot file. It can be anything, but it must be 
+   unique. In this case, the plot file will be named `day_cumulative_rain.png`.
+2. This is the observation type, in this case `rain`.
+3. This is the function to apply to the observation type after aggregation, in 
+   this case function `cumulative`.
+4. This is the reset time for the cumulative total. This line is not strictly 
+   necessary because `midnight` is also the default.
+
+Here's an example for the whole year, where the total is reset at the beginning
+of each month. Yes, December 2025 was a very wet month!
+
+![Year cumulative rain](../images/year_cumulative_rain.png)
+
+This is the stanza under `[[year_images]]` that was used to make it:
+
+```ini
+    [[[year_cumulative_rain]]]
+        [[[[rain]]]]
+            function = cumulative
+            cumulative_reset = month
+            aggregate_type = sum
+            aggregate_interval = 1d
+            label = Rain (cumulative total)
+```
+
+Because processing this plot could involve reading thousands of rows, we are
+choosing to use aggregation over a day first, then doing the cumulation. This
+also allows the daily summaries to be used.
+
 ## Overriding values
 
 Remember that values at any level can override values specified at a
