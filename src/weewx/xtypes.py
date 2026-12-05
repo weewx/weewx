@@ -1772,14 +1772,16 @@ class WindVecDaily(XType):
         return weewx.units.ValueTuple(value, t, g)
 
 
-class Cumulative(XType):
-    """Calculate a running total of a type, which restarts at zero at a "reset" time (typically
-    midnight, or the start of a week, month, or year).
+class XFunction(XType):
+    """Calculate an aggregated series, then apply a function to it. Right now, only 'cumulative' is
+    supported, but others could be added.
     """
 
     def get_series(self, obs_type, timespan, db_manager, aggregate_type=None,
                    aggregate_interval=None, **option_dict):
-
+        """Support a cumulative function, which calculate a running total of a type, which restarts
+        at zero at a "reset" time (typically midnight, or the start of a week, month, or year).
+        """
         # We only know how to do 'cumulative' functions. Ignore the rest.
         func = option_dict.get('function')
         if not func or func.lower() != 'cumulative':
@@ -1845,7 +1847,7 @@ class Cumulative(XType):
 
 # Add instantiated versions to the extension list. Order matters. We want the highly-specialized
 # versions first, because they might offer optimizations.
-xtypes.append(Cumulative())
+xtypes.append(XFunction())
 xtypes.append(WindVecDaily())
 xtypes.append(WindVec())
 xtypes.append(AggregateHeatCool())

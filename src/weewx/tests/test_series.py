@@ -864,12 +864,12 @@ def test_get_series_cumulative_unknown_function(config_dict):
     with weewx.manager.open_manager_with_config(config_dict, 'wx_binding') as db_manager:
         for function in (None, 'sum', 'avg'):
             with pytest.raises(weewx.UnknownAggregation):
-                weewx.xtypes.Cumulative().get_series('rain',
-                                                     TimeSpan(month_start_ts, month_stop_ts),
-                                                     db_manager,
+                weewx.xtypes.XFunction().get_series('rain',
+                                                    TimeSpan(month_start_ts, month_stop_ts),
+                                                    db_manager,
                                                      'sum',
-                                                     3600,
-                                                     function=function)
+                                                    3600,
+                                                    function=function)
 
 
 def test_get_series_cumulative_unknown_reset(config_dict):
