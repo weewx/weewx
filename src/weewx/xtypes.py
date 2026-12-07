@@ -734,7 +734,7 @@ class ArchiveTable(XType):
         # which bucket it is for. Its MIN(dateTime) does.
         sql_str =ArchiveTable.agg_sql_dict.get(aggregate_type, ArchiveTable.simple_agg_sql) \
             .replace('SELECT', 'SELECT MIN(dateTime),', 1) \
-            + ' ' + db_manager.connection.get_group_by('interval')
+            + ' ' + db_manager.connection.get_group_by('time_slice')
 
         for page in ArchiveTable._gen_pages(buckets, page_span):
             start = page[0][0]
