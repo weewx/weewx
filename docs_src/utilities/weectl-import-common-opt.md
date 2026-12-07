@@ -9,6 +9,7 @@ usage: weectl import --help
        weectl import --import-config=IMPORT_CONFIG_FILE
                      [--config=CONFIG_FILE]
                      [[--date=YYYY-mm-dd] | [[--from=YYYY-mm-dd[THH:MM]] [--to=YYYY-mm-dd[THH:MM]]]]
+                     [--update]
                      [--dry-run][--verbose]
                      [--no-prompt][--suppress-warnings]
 
@@ -27,6 +28,7 @@ optional arguments:
   --to YYYY-mm-dd[THH:MM]
                         Import data up until this date or date-time. Format is YYYY-mm-
                         dd[THH:MM].
+  --update              Allow imported data to update existing database records.
   --verbose             Print and log useful extra output.
   --no-prompt           Do not prompt. Accept relevant defaults and all y/n prompts.
   --suppress-warnings   Suppress warnings to stdout. Warnings are still logged.
@@ -200,6 +202,25 @@ import</td>
     `--from` and `--to` options will only import records timestamped after
     the timestamp represented by the `--from` option and up to and including
     the timestamp represented by the `--to` option.
+
+### `--update`
+
+By default, `weectl import` leaves existing archive records untouched: an
+imported record with the same timestamp as a record already in the archive is
+not imported. Inclusion of the `--update` option changes this. When an
+imported record has the same timestamp as an existing archive record, the
+existing record is updated with the values of the imported fields. Records
+with new timestamps are added as usual, and the daily summaries are updated
+to reflect the changes.
+
+```
+weectl import --import-config=/directory/import.conf --update
+```
+
+!!! Warning
+    The `--update` option overwrites data already in your archive. Consider
+    making a backup of your database and running the import with `--dry-run`
+    first.
 
 ### `--verbose`
 
