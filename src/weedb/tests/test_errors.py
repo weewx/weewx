@@ -22,8 +22,8 @@ sqdb1_dict = {
     'timeout': '2'
 }
 sqdb2_dict = {'database_name': '/usr/local/sqdb2.sdb', 'driver': 'weedb.sqlite', 'timeout': '2'}
-mysql1_dict = {'database_name': 'test_weewx1', 'user': 'weewx1', 'password': 'weewx1', 'driver': 'weedb.mysql'}
-mysql2_dict = {'database_name': 'test_weewx1', 'user': 'weewx2', 'password': 'weewx2', 'driver': 'weedb.mysql'}
+mysql1_dict = {'database_name': 'test_weewx_full', 'user': 'weewx_full', 'password': 'weewx_full', 'driver': 'weedb.mysql'}
+mysql2_dict = {'database_name': 'test_weewx_full', 'user': 'weewx_partial', 'password': 'weewx_partial', 'driver': 'weedb.mysql'}
 
 # Double check that we have the necessary permissions (or lack thereof):
 try:
@@ -128,7 +128,7 @@ class TestErrors:
         cursor = connect.cursor()
         # Earlier versions of MySQL would raise error number 1146, "Table doesn't exist".
         with pytest.raises((weedb.NoDatabaseError, weedb.NoTableError)):
-            cursor.execute("SELECT foo from test_weewx1.bar")
+            cursor.execute("SELECT foo from test_weewx_full.bar")
         cursor.close()
         connect.close()
 

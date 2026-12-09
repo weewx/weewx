@@ -4,14 +4,19 @@
 #
 # It creates three users:
 #
-# 1. User: weewx
+# 1. Data aquisition user:
+#    User: weewx
 #    Password: weewx
-# 2. User: weewx1
-#    Password: weewx1
-# 3. User: weewx2
-#    Password: weewx2
 #
-# NB: user weewx2 has more restrictive permissions than user weewx1
+# 2. For testing. Full access:
+#    User: weewx_full
+#    Password: weewx_full
+#
+# 3. For testing. More restrictive access:
+#    User: weewx_partial
+#    Password: weewx_partial
+#
+# NB: user weewx_partial has more restrictive permissions than user weewx_full
 #
 if [ "${MYSQL_NO_OPTS:-0}" = "1" ]; then
   CMD=mysql
@@ -22,26 +27,26 @@ else
 fi
 $CMD << EOF
 drop user if exists 'weewx';
-drop user if exists 'weewx1';
-drop user if exists 'weewx2';
+drop user if exists 'weewx_full';
+drop user if exists 'weewx_partial';
 create user 'weewx' identified by 'weewx';
-create user 'weewx1' identified by 'weewx1';
-create user 'weewx2' identified by 'weewx2';
+create user 'weewx_full' identified by 'weewx_full';
+create user 'weewx_partial' identified by 'weewx_partial';
 grant select, update, create, delete, drop, insert on test.*           to 'weewx';
 grant select, update, create, delete, drop, insert on test_alt_weewx.* to 'weewx';
-grant select, update, create, delete, drop, insert on test_alt_weewx.* to 'weewx1';
+grant select, update, create, delete, drop, insert on test_alt_weewx.* to 'weewx_full';
 grant select, update, create, delete, drop, insert on test_scratch.*   to 'weewx';
 grant select, update, create, delete, drop, insert on test_sim.*       to 'weewx';
-grant select, update, create, delete, drop, insert on test_sim.*       to 'weewx1';
+grant select, update, create, delete, drop, insert on test_sim.*       to 'weewx_full';
 grant select, update, create, delete, drop, insert on test_weedb.*     to 'weewx';
-grant select, update, create, delete, drop, insert on test_weedb.*     to 'weewx1';
+grant select, update, create, delete, drop, insert on test_weedb.*     to 'weewx_full';
 grant select, update, create, delete, drop, insert on test_weewx.*     to 'weewx';
-grant select, update, create, delete, drop, insert on test_weewx.*     to 'weewx1';
-grant select, update, create, delete, drop, insert on test_weewx1.*    to 'weewx';
-grant select, update, create, delete, drop, insert on test_weewx2.*    to 'weewx';
-grant select, update, create, delete, drop, insert on test_weewx1.*    to 'weewx1';
-grant select, update, create, delete, drop, insert on test_weewx2.*    to 'weewx1';
-grant select, update, create, delete, drop, insert on test_weewx2.*    to 'weewx2';
+grant select, update, create, delete, drop, insert on test_weewx.*     to 'weewx_full';
+grant select, update, create, delete, drop, insert on test_weewx_full.*       to 'weewx';
+grant select, update, create, delete, drop, insert on test_weewx_partial.*    to 'weewx';
+grant select, update, create, delete, drop, insert on test_weewx_full.*       to 'weewx_full';
+grant select, update, create, delete, drop, insert on test_weewx_partial.*    to 'weewx_full';
+grant select, update, create, delete, drop, insert on test_weewx_partial.*    to 'weewx_partial';
 grant select, update, create, delete, drop, insert on weewx.*          to 'weewx';
 EOF
 if [ $? -eq 0 ]; then
