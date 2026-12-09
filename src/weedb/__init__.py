@@ -82,11 +82,6 @@ NoDatabase = NoDatabaseError
 CannotConnect = CannotConnectError
 
 
-# In what follows, the test whether a database dictionary has function "dict" is
-# to get around a bug in ConfigObj. It seems to be unable to unpack (using the
-# '**' notation) a ConfigObj dictionary into a function. By calling .dict() a
-# regular dictionary is returned, which can be unpacked.
-
 def create(db_dict):
     """Create a database. If it already exists, an exception of type
     weedb.DatabaseExistsError will be raised.
@@ -96,11 +91,9 @@ def create(db_dict):
             contain key 'driver', naming the Python module implementing the driver.
     """
     driver_mod = importlib.import_module(db_dict['driver'])
-    # See note above
-    if hasattr(db_dict, "dict"):
-        return driver_mod.create(**db_dict.dict())
-    else:
-        return driver_mod.create(**db_dict)
+    # Strip off keyword 'driver'. What's left is any database-specific options.
+    option_dict = {k: db_dict[k] for k in db_dict if k != 'driver'}
+    return driver_mod.create(**option_dict)
 
 
 def connect(db_dict):
@@ -115,11 +108,9 @@ def connect(db_dict):
         Connection: A connection to the database.
     """
     driver_mod = importlib.import_module(db_dict['driver'])
-    # See note above
-    if hasattr(db_dict, "dict"):
-        return driver_mod.connect(**db_dict.dict())
-    else:
-        return driver_mod.connect(**db_dict)
+    # Strip off keyword 'driver'. What's left is any database-specific options.
+    option_dict = {k: db_dict[k] for k in db_dict if k != 'driver'}
+    return driver_mod.connect(**option_dict)
 
 
 def drop(db_dict):
@@ -131,11 +122,9 @@ def drop(db_dict):
             contain key 'driver', naming the Python module implementing the driver.
     """
     driver_mod = importlib.import_module(db_dict['driver'])
-    # See note above
-    if hasattr(db_dict, "dict"):
-        return driver_mod.drop(**db_dict.dict())
-    else:
-        return driver_mod.drop(**db_dict)
+    # Strip off keyword 'driver'. What's left is any database-specific options.
+    option_dict = {k: db_dict[k] for k in db_dict if k != 'driver'}
+    return driver_mod.drop(**option_dict)
 
 
 class Connection:

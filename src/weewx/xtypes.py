@@ -7,6 +7,7 @@
 """User-defined extensions to the WeeWX type system"""
 
 import datetime
+import logging
 import time
 import math
 
@@ -16,8 +17,10 @@ import weewx
 import weewx.accum
 import weewx.units
 import weewx.wxformulas
-from weeutil.weeutil import isStartOfDay, to_float
+from weeutil.weeutil import isStartOfDay, to_float, to_int, TimeSpan
 from weewx.units import ValueTuple
+
+log = logging.getLogger(__name__)
 
 # A list holding the type extensions. Each entry should be a subclass of XType, defined below.
 xtypes = []
@@ -62,7 +65,21 @@ class XType:
             aggregate_type (str|None): The type of aggregation to be used, if any
             aggregate_interval (float|int|str): The aggregation interval, if aggregation is used
             option_dict(dict): A dictionary containing optional values
-          """
+
+        Returns:
+            tuple[ValueTuple, ValueTuple, ValueTuple]: A 3-way tuple of
+                (start times, stop times, data values), all as ValueTuples.
+
+                - The start and stop times are lists of `int|float` with unit 'unix_epoch'
+                  and unit group 'group_time'.
+                - The data values are a list of `int|float|bool|None` in the unit and
+                  unit group of the observation type.
+
+        Raises:
+            weewx.UnknownType: If `obs_type` is not in the archive table.
+            weewx.UnknownAggregation: If the requested aggregation is not supported.
+            weewx.UnsupportedFeature: If the unit system changes within the series.
+        """
         raise weewx.UnknownType
 
     def get_aggregate(self, obs_type, timespan, aggregate_type, db_manager, **option_dict):
@@ -290,12 +307,6 @@ class ArchiveTable(XType):
             # Return a series with aggregation
             unit, unit_group = None, None
 
-            if aggregate_type == 'cumulative':
-                do_aggregate = 'sum'
-                total = 0
-            else:
-                do_aggregate = aggregate_type
-
             # Precompute the time span of each aggregation bucket, applying the same
             # first_timestamp/last_timestamp skip logic used by the (possible) fallback, per-bucket
             # loop below.
@@ -310,7 +321,7 @@ class ArchiveTable(XType):
             use_fast_path = False
             # Find an appropriate fast path algorithm for this aggregation, or None if it cannot
             # be done. Variable `gen_aggregates` will be a generator function
-            gen_aggregates = ArchiveTable._get_fast_path(obs_type, do_aggregate,
+            gen_aggregates = ArchiveTable._get_fast_path(obs_type, aggregate_type,
                                                          aggregate_interval, db_manager)
             if gen_aggregates:
                 # Fast path possible: calculate the series in pages (each page being a run of
@@ -319,7 +330,7 @@ class ArchiveTable(XType):
                 # returns its rows to be aggregated in memory. Either strategy uses only a handful
                 # of queries, while keeping memory use bounded. The call returns an appropriate
                 # generator object.
-                agg_gen = gen_aggregates(obs_type, do_aggregate, buckets, db_manager,
+                agg_gen = gen_aggregates(obs_type, aggregate_type, buckets, db_manager,
                                          ArchiveTable.series_page_span)
                 std_unit_system = None
                 # Consume the generator object. If obs_type is not a literal column in the archive
@@ -331,16 +342,11 @@ class ArchiveTable(XType):
                     for stamp, value, std_unit_system in agg_gen:
                         start_vec.append(stamp[0])
                         stop_vec.append(stamp[1])
-                        if aggregate_type == 'cumulative':
-                            if value is not None:
-                                total += value
-                            data_vec.append(total)
-                        else:
-                            data_vec.append(value)
+                        data_vec.append(value)
                     # We succeeded.
                     use_fast_path = True
                     unit, unit_group = weewx.units.getStandardUnitType(std_unit_system, obs_type,
-                                                                       do_aggregate)
+                                                                       aggregate_type)
                 except weewx.UnknownType:
                     # The type does not exist in the database. We can't use the page algorithm.
                     pass
@@ -351,7 +357,7 @@ class ArchiveTable(XType):
                 for stamp in buckets:
                     try:
                         # Get the aggregate as a ValueTuple
-                        agg_vt = get_aggregate(obs_type, stamp, do_aggregate, db_manager,
+                        agg_vt = get_aggregate(obs_type, stamp, aggregate_type, db_manager,
                                                **option_dict)
                     except weewx.CannotCalculate:
                         # Function get_aggregate() should not raise CannotCalculate. But, just
@@ -365,12 +371,7 @@ class ArchiveTable(XType):
                         unit, unit_group = agg_vt[1], agg_vt[2]
                     start_vec.append(stamp[0])
                     stop_vec.append(stamp[1])
-                    if aggregate_type == 'cumulative':
-                        if agg_vt[0] is not None:
-                            total += agg_vt[0]
-                        data_vec.append(total)
-                    else:
-                        data_vec.append(agg_vt[0])
+                    data_vec.append(agg_vt[0])
 
         else:
 
@@ -733,7 +734,7 @@ class ArchiveTable(XType):
         # which bucket it is for. Its MIN(dateTime) does.
         sql_str =ArchiveTable.agg_sql_dict.get(aggregate_type, ArchiveTable.simple_agg_sql) \
             .replace('SELECT', 'SELECT MIN(dateTime),', 1) \
-            + ' ' + db_manager.connection.get_group_by('interval')
+            + ' ' + db_manager.connection.get_group_by('time_slice')
 
         for page in ArchiveTable._gen_pages(buckets, page_span):
             start = page[0][0]
@@ -1771,8 +1772,82 @@ class WindVecDaily(XType):
         return weewx.units.ValueTuple(value, t, g)
 
 
+class XFunction(XType):
+    """Calculate an aggregated series, then apply a function to it. Right now, only 'cumulative' is
+    supported, but others could be added.
+    """
+
+    def get_series(self, obs_type, timespan, db_manager, aggregate_type=None,
+                   aggregate_interval=None, **option_dict):
+        """Support a cumulative function, which calculate a running total of a type, which restarts
+        at zero at a "reset" time (typically midnight, or the start of a week, month, or year).
+        """
+        # We only know how to do 'cumulative' functions. Ignore the rest.
+        func = option_dict.get('function')
+        if not func or func.lower() != 'cumulative':
+            raise weewx.UnknownAggregation(func)
+
+        if weewx.debug and aggregate_type and aggregate_type != 'sum':
+            log.debug("Cumulative function is using an aggregate type other than 'sum'. "
+                      "Are you sure this is what you want?")
+
+        startstamp, stopstamp = timespan
+
+        # Find an appropriate function to return the reset time.
+        reset = option_dict.get('cumulative_reset', 'midnight')
+        if reset == 'midnight':
+            period_start = weeutil.weeutil.startOfArchiveDay
+        elif reset == 'week':
+            week_start = to_int(option_dict.get('week_start', 6))
+            def period_start(ts):
+                return weeutil.weeutil.archiveWeekSpan(ts, week_start).start
+        elif reset == 'month':
+            def period_start(ts):
+                return weeutil.weeutil.archiveMonthSpan(ts).start
+        elif reset == 'year':
+            def period_start(ts):
+                return weeutil.weeutil.archiveYearSpan(ts).start
+        else:
+            raise ValueError("Unknown value for reset: %s" % reset)
+
+        # We may have to go back in time to calculate the cumulative value at the start of the
+        # plot domain.
+        fullspan = TimeSpan(period_start(startstamp), stopstamp)
+
+        # Remove 'function' to avoid infinite recursion:
+        new_options = {k: v for k, v in option_dict.items() if k != 'function'}
+
+        # Time to get the data.
+        start_vec, stop_vec, data_vec = get_series(obs_type, fullspan, db_manager,
+                                                   aggregate_type, aggregate_interval,
+                                                   **new_options)
+        total = 0
+        start_series = []
+        stop_series = []
+        total_series = []
+        current = None
+
+        # Now go through the data, resetting the cumulated value as necessary
+        for start, stop, value in zip(start_vec[0], stop_vec[0], data_vec[0]):
+            period = period_start(stop)
+            if period != current:
+                total = 0
+                current = period
+            if value is not None:
+                total += value
+            # Do not save any points before the start of the timespan
+            if stop > startstamp:
+                start_series.append(start)
+                stop_series.append(stop)
+                total_series.append(total)
+
+        return (ValueTuple(start_series, start_vec[1], start_vec[2]),
+                ValueTuple(stop_series, stop_vec[1], stop_vec[2]),
+                ValueTuple(total_series, data_vec[1], data_vec[2]))
+
 # Add instantiated versions to the extension list. Order matters. We want the highly-specialized
 # versions first, because they might offer optimizations.
+xtypes.append(XFunction())
 xtypes.append(WindVecDaily())
 xtypes.append(WindVec())
 xtypes.append(AggregateHeatCool())
