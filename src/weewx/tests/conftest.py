@@ -12,11 +12,11 @@ import configobj
 import pytest
 
 import gen_fake_data
+import parameters
 import weedb
 import weeutil.logger
 import weewx.manager
 from weeutil.weeutil import get_test_dir
-from parameters import synthetic_dict, alt_dict
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +80,7 @@ def database(build_config, tmp_path):
         yield db_dict
     finally:
         try:
+            print("Dropping database", db_dict['database_name'])
             weedb.drop(db_dict)
         except weedb.NoDatabaseError:
             pass
@@ -88,7 +89,7 @@ def database(build_config, tmp_path):
 @pytest.fixture(scope="session")
 def config_dict(build_config):
     """Provisions the 'wx_binding' and 'alt_binding' databases."""
-    gen_fake_data.provision_binding(build_config, 'wx_binding', synthetic_dict)
-    gen_fake_data.provision_binding(build_config, 'alt_binding', alt_dict)
+    gen_fake_data.provision_binding(build_config, 'wx_binding', parameters.synthetic_dict)
+    gen_fake_data.provision_binding(build_config, 'alt_binding', parameters.alt_dict)
     yield build_config
     # This would be the place to drop the generated databases. For now, we leave them in place.
