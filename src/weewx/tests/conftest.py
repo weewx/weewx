@@ -4,7 +4,6 @@
 #    See the file LICENSE.txt for your full rights.
 #
 
-import logging
 import os.path
 import sys
 
@@ -18,19 +17,18 @@ import weeutil.logger
 import weewx.manager
 from weeutil.weeutil import get_test_dir
 
-log = logging.getLogger(__name__)
-
 # Set up logging using the defaults.
 weeutil.logger.setup('conftest')
 
+# Databases to test. Override with a comma-separated list in the environment variable
+# WEEWX_TEST_DBS, e.g., WEEWX_TEST_DBS=sqlite
+DEFAULT_TEST_DBS = 'sqlite,mysql'
+TEST_DBS = [db.strip()
+            for db in (os.environ.get('WEEWX_TEST_DBS') or DEFAULT_TEST_DBS).split(',')
+            if db.strip()]
 
-# Run the tests twice, once with sqlite and once with mysql
-@pytest.fixture(scope="session",
-                params=[
-                    'sqlite',
-                    'mysql',
-                    # 'postgresql',
-                ])
+# Run the tests once for each database type in TEST_DBS
+@pytest.fixture(scope="session", params=TEST_DBS)
 def build_config(request):
     """Generate a config file set to use a particular database type
     (such as 'sqlite' or 'mysql')."""
