@@ -12,11 +12,16 @@
 
 import os
 import sqlite3
-import pytest
 from sqlite3 import IntegrityError, OperationalError
-from weeutil.weeutil import get_test_dir
 
-test_dir = get_test_dir()
+import pytest
+
+import weeutil.testing
+
+if 'sqlite' not in weeutil.testing.get_test_dbs():
+    pytest.skip("SQLite testing not enabled in WEEWX_TEST_DBS", allow_module_level=True)
+
+test_dir = weeutil.testing.get_test_dir()
 
 # This database should be somewhere where you have write permissions:
 sqdb1 = os.path.join(test_dir, 'sqdb1.sdb')

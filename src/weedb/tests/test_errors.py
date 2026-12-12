@@ -9,12 +9,12 @@ import sys
 import pytest
 
 import weedb
-from weeutil.weeutil import get_test_dir
+import weeutil.testing
 
 #
 # For these tests to work, the database for sqdb1 must in a place where you have write permissions,
 # and the database for sqdb2 must be in a place where you do NOT have write permissions
-test_dir = get_test_dir()
+test_dir = weeutil.testing.get_test_dir()
 
 sqdb1_dict = {
     'database_name': os.path.join(test_dir, 'sqdb1.sdb'),
@@ -48,7 +48,7 @@ else:
              "Change the permissions and try again." % sqdb2_dict['database_name'])
 
 
-TEST_MYSQL = os.environ.get('WEEWX_TEST_MYSQL', '1') != '0'
+TEST_MYSQL = 'mysql' in weeutil.testing.get_test_dbs()
 
 
 class TestErrors:
@@ -72,7 +72,7 @@ class TestErrors:
         with pytest.raises(weedb.CannotConnectError):
             weedb.connect(mysql_dict)
 
-    @pytest.mark.skipif(not TEST_MYSQL, reason="MySQL testing disabled via WEEWX_TEST_MYSQL=0")
+    @pytest.mark.skipif(not TEST_MYSQL, reason="MySQL testing not enabled in WEEWX_TEST_DBS")
     def test_bad_password(self):
         mysql_dict = dict(mysql1_dict)
         mysql_dict['password'] = 'badpw'
@@ -120,7 +120,7 @@ class TestErrors:
         with pytest.raises(weedb.OperationalError):
             connect = weedb.connect(sqdb1_dict)
 
-    @pytest.mark.skipif(not TEST_MYSQL, reason="MySQL testing disabled via WEEWX_TEST_MYSQL=0")
+    @pytest.mark.skipif(not TEST_MYSQL, reason="MySQL testing not enabled in WEEWX_TEST_DBS")
     def test_select_nonexistent_database(self):
         mysql_dict = dict(mysql1_dict)
         mysql_dict.pop('database_name')

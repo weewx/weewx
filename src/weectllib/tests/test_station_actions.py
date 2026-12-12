@@ -14,13 +14,14 @@ import pytest
 import weecfg
 import weectllib.station_actions
 import weeutil.config
+import weeutil.testing
 import weeutil.weeutil
 import weewx
 import weewxd
 
 weewxd_path = weewxd.__file__
 
-test_dir = weeutil.weeutil.get_test_dir()
+test_dir = weeutil.testing.get_test_dir()
 
 # For the tests, use the version of weewx.conf that comes with WeeWX.
 with weeutil.weeutil.get_resource_fd('weewx_data', 'weewx.conf') as fd:

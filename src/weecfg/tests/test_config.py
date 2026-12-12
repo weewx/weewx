@@ -17,6 +17,7 @@ import pytest
 import weecfg.extension
 import weecfg.update_config
 import weeutil.config
+import weeutil.testing
 import weeutil.weeutil
 from weeutil.printer import Printer
 
@@ -255,7 +256,7 @@ class TestConfig:
         del weewx.drivers.ws1
 
 
-test_dir = weeutil.weeutil.get_test_dir()
+test_dir = weeutil.testing.get_test_dir()
 
 
 class TestExtensionUtility:

@@ -5,19 +5,19 @@
 #
 """Test the weedb package.
 
-For this test to work, MySQL user 'weewx' must have full access to database 'test':
-    mysql> grant select, update, create, delete, drop, insert on test.* to weewx@localhost;
+For this test to work, MySQL user 'weewx_full' must have full access to database 'test_weewx_full':
+    mysql> grant select, update, create, delete, drop, insert on test_weewx_full.* to weewx_full@localhost;
 """
 
-import os
 import os.path
 import pytest
 
 import weedb
 import weedb.sqlite
-from weeutil.weeutil import version_compare, get_test_dir
+import weeutil.testing
+from weeutil.weeutil import version_compare
 
-test_dir = get_test_dir()
+test_dir = weeutil.testing.get_test_dir()
 
 sqlite_db_dict = {
     'database_name': os.path.join(test_dir, 'test.sdb'),
@@ -231,8 +231,8 @@ class TestSqlite(Common):
             assert _v is None
 
 
-@pytest.mark.skipif(os.environ.get('WEEWX_TEST_MYSQL', '1') == '0',
-                    reason="MySQL testing disabled via WEEWX_TEST_MYSQL=0")
+@pytest.mark.skipif('mysql' not in weeutil.testing.get_test_dbs(),
+                    reason="MySQL testing not enabled in WEEWX_TEST_DBS")
 class TestMySQL(Common):
 
     def setup_method(self):

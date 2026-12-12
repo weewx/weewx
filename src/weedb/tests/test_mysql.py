@@ -11,8 +11,9 @@
 # It uses two MySQL users, weewx_full and weewx_partial. The companion
 # script "setup_mysql.sh" will set them up with the necessary permissions.
 #
-import os
 import pytest
+
+import weeutil.testing
 
 try:
     import MySQLdb
@@ -28,8 +29,8 @@ else:
     except ImportError:
         from _mysql_exceptions import IntegrityError, ProgrammingError, OperationalError
 
-if os.environ.get('WEEWX_TEST_MYSQL', '1') == '0':
-    pytest.skip("MySQL testing disabled via WEEWX_TEST_MYSQL=0", allow_module_level=True)
+if 'mysql' not in weeutil.testing.get_test_dbs():
+    pytest.skip("MySQL testing not enabled in WEEWX_TEST_DBS", allow_module_level=True)
 
 
 def get_error(e):

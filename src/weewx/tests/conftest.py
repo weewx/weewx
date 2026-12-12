@@ -14,18 +14,15 @@ import gen_fake_data
 import parameters
 import weedb
 import weeutil.logger
+import weeutil.testing
 import weewx.manager
-from weeutil.weeutil import get_test_dir
 
 # Set up logging using the defaults.
 weeutil.logger.setup('conftest')
 
 # Databases to test. Override with a comma-separated list in the environment variable
 # WEEWX_TEST_DBS, e.g., WEEWX_TEST_DBS=sqlite
-DEFAULT_TEST_DBS = 'sqlite,mysql'
-TEST_DBS = [db.strip()
-            for db in (os.environ.get('WEEWX_TEST_DBS') or DEFAULT_TEST_DBS).split(',')
-            if db.strip()]
+TEST_DBS = weeutil.testing.get_test_dbs()
 
 # Run the tests once for each database type in TEST_DBS
 @pytest.fixture(scope="session", params=TEST_DBS)
@@ -33,8 +30,6 @@ def build_config(request):
     """Generate a config file set to use a particular database type
     (such as 'sqlite' or 'mysql')."""
     db_type = request.param
-    if db_type == 'mysql' and os.environ.get('WEEWX_TEST_MYSQL', '1') == '0':
-        pytest.skip("MySQL testing disabled via WEEWX_TEST_MYSQL=0")
 
     # Find the configuration file. It's assumed to be in the same directory as me:
     config_path = os.path.join(os.path.dirname(__file__), "testgen.conf")
@@ -51,7 +46,7 @@ def build_config(request):
         raise
 
     # Patch the config file so that the two bindings use the appropriate database:
-    weewx_config['WEEWX_ROOT'] = get_test_dir()
+    weewx_config['WEEWX_ROOT'] = weeutil.testing.get_test_dir()
     weewx_config['DataBindings']['wx_binding']['database'] = "archive_" + db_type
     weewx_config['DataBindings']['alt_binding']['database'] = "alt_" + db_type
 

@@ -576,10 +576,13 @@ done by a `make` target:
 
     make test-setup
 
-If a MySQL/MariaDB server is not available or not configured, you can skip
-running the MySQL tests by setting `WEEWX_TEST_MYSQL=0`:
+The environment variable `WEEWX_TEST_DBS` is a comma-separated list of the
+database types to test. Valid types are `sqlite` and `mysql`. The default is
+`sqlite,mysql`. It applies to both the `weewx` and the `weedb` tests. If a
+MySQL/MariaDB server is not available or not configured, leave `mysql` out of
+the list:
 
-    WEEWX_TEST_MYSQL=0 make test
+    WEEWX_TEST_DBS=sqlite make test
 
 To run all unit tests (do not run this as root!):
 ```
@@ -592,7 +595,7 @@ make test-clean
 ```
 
 If you add additional unit tests, they should put any transient files in the
-directory returned by `weeutil.weeutil.get_test_dir()` (or specified by the
+directory returned by `weeutil.testing.get_test_dir()` (or specified by the
 `$WEEWX_TEST_DIR` environment variable, or use pytest's `tmp_path` fixture) &mdash;
 do not hardcode `/var/tmp` and do not write to the source tree. `make test` and
 the test suite check `$WEEWX_TEST_DIR`, then `$TMPDIR/weewx-test` if `$TMPDIR` is
