@@ -3,7 +3,10 @@
 #
 #    See the file LICENSE.txt for your full rights.
 #
-"""Test the accumulators by using the simulator wx station"""
+"""Test that the engine processes LOOP packets correctly.
+
+This test runs the simulator, generating LOOP packets, then feeds them through the engine pipeline.
+This tests how the packets are accumulated and turned into archive records."""
 
 import logging
 import os.path
@@ -14,6 +17,7 @@ import configobj
 import pytest
 
 import weedb
+import weeutil.logger
 import weeutil.weeutil
 import weewx.drivers.simulator
 import weewx.engine
