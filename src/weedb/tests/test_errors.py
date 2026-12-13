@@ -122,55 +122,45 @@ class TestErrors:
         # must create the database in order to open it.
         mysql_dict = dict(mysql_full_dict)
         mysql_dict.pop('database_name')
-        connect = weedb.connect(mysql_dict)
-        cursor = connect.cursor()
-        # Earlier versions of MySQL would raise error number 1146, "Table doesn't exist".
-        with pytest.raises((weedb.NoDatabaseError, weedb.NoTableError)):
-            cursor.execute("SELECT foo from test_weewx_full.bar")
-        cursor.close()
-        connect.close()
+        with weedb.connect(mysql_dict) as connect:
+            with connect.cursor() as cursor:
+                # Earlier versions of MySQL would raise error number 1146, "Table doesn't exist".
+                with pytest.raises((weedb.NoDatabaseError, weedb.NoTableError)):
+                    cursor.execute("SELECT foo from test_weewx_full.bar")
 
     def test_select_nonexistent_table(self, dbs):
         db_dict, _, _ = dbs
         weedb.create(db_dict)
-        connect = weedb.connect(db_dict)
-        cursor = connect.cursor()
-        cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
-        with pytest.raises(weedb.NoTableError):
-            cursor.execute("SELECT foo from fubar")
-        cursor.close()
-        connect.close()
+        with weedb.connect(db_dict) as connect:
+            with connect.cursor() as cursor:
+                cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
+                with pytest.raises(weedb.NoTableError):
+                    cursor.execute("SELECT foo from fubar")
 
     def test_double_table_create(self, dbs):
         db_dict, _, _ = dbs
         weedb.create(db_dict)
-        connect = weedb.connect(db_dict)
-        cursor = connect.cursor()
-        cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
-        with pytest.raises(weedb.TableExistsError):
-            cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
-        cursor.close()
-        connect.close()
+        with weedb.connect(db_dict) as connect:
+            with connect.cursor() as cursor:
+                cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
+                with pytest.raises(weedb.TableExistsError):
+                    cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
 
     def test_select_nonexistent_column(self, dbs):
         db_dict, _, _ = dbs
         weedb.create(db_dict)
-        connect = weedb.connect(db_dict)
-        cursor = connect.cursor()
-        cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
-        with pytest.raises(weedb.NoColumnError):
-            cursor.execute("SELECT foo from bar")
-        cursor.close()
-        connect.close()
+        with weedb.connect(db_dict) as connect:
+            with connect.cursor() as cursor:
+                cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
+                with pytest.raises(weedb.NoColumnError):
+                    cursor.execute("SELECT foo from bar")
 
     def test_duplicate_key(self, dbs):
         db_dict, _, _ = dbs
         weedb.create(db_dict)
-        connect = weedb.connect(db_dict)
-        cursor = connect.cursor()
-        cursor.execute("CREATE TABLE test1 ( dateTime INTEGER NOT NULL PRIMARY KEY, col1 int, col2 int)")
-        cursor.execute("INSERT INTO test1 (dateTime, col1, col2) VALUES (1, 10, 20)")
-        with pytest.raises(weedb.IntegrityError):
-            cursor.execute("INSERT INTO test1 (dateTime, col1, col2) VALUES (1, 30, 40)")
-        cursor.close()
-        connect.close()
+        with weedb.connect(db_dict) as connect:
+            with connect.cursor() as cursor:
+                cursor.execute("CREATE TABLE test1 ( dateTime INTEGER NOT NULL PRIMARY KEY, col1 int, col2 int)")
+                cursor.execute("INSERT INTO test1 (dateTime, col1, col2) VALUES (1, 10, 20)")
+                with pytest.raises(weedb.IntegrityError):
+                    cursor.execute("INSERT INTO test1 (dateTime, col1, col2) VALUES (1, 30, 40)")
