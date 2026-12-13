@@ -6,6 +6,7 @@
 """Test the weedb exception hierarchy"""
 import os.path
 import sys
+
 import pytest
 
 import weedb
@@ -16,113 +17,110 @@ import weeutil.testing
 # and the database for sqdb2 must be in a place where you do NOT have write permissions
 test_dir = weeutil.testing.get_test_dir()
 
-sqdb1_dict = {
+sqlite_full_dict = {
     'database_name': os.path.join(test_dir, 'sqdb1.sdb'),
     'driver': 'weedb.sqlite',
     'timeout': '2'
 }
-sqdb2_dict = {'database_name': '/usr/local/sqdb2.sdb', 'driver': 'weedb.sqlite', 'timeout': '2'}
-mysql1_dict = {'database_name': 'test_weewx_full', 'user': 'weewx_full', 'password': 'weewx_full', 'driver': 'weedb.mysql'}
-mysql2_dict = {'database_name': 'test_weewx_full', 'user': 'weewx_partial', 'password': 'weewx_partial', 'driver': 'weedb.mysql'}
+sqlite_partial_dict = {'database_name': '/usr/local/sqdb2.sdb', 'driver': 'weedb.sqlite', 'timeout': '2'}
+mysql_full_dict = {'database_name': 'test_weewx_full', 'user': 'weewx_full', 'password': 'weewx_full', 'driver': 'weedb.mysql'}
+mysql_partial_dict = {'database_name': 'test_weewx_full', 'user': 'weewx_partial', 'password': 'weewx_partial', 'driver': 'weedb.mysql'}
 
 # Double check that we have the necessary permissions (or lack thereof):
 try:
-    file_directory = os.path.dirname(sqdb1_dict['database_name'])
+    file_directory = os.path.dirname(sqlite_full_dict['database_name'])
     if not os.path.exists(file_directory):
         os.makedirs(file_directory)
-    fd = open(sqdb1_dict['database_name'], 'w')
+    fd = open(sqlite_full_dict['database_name'], 'w')
     fd.close()
 # Python 2 raises IOError; Python 3 raises PermissionError, a subclass of OSError:
 except (IOError, OSError):
     sys.exit("For tests to work properly, you must have permission to write to '%s'.\n"
-             "Change the permissions and try again." % sqdb1_dict['database_name'])
+             "Change the permissions and try again." % sqlite_full_dict['database_name'])
 
 try:
-    fd = open(sqdb2_dict['database_name'], 'w')
+    fd = open(sqlite_partial_dict['database_name'], 'w')
     fd.close()
 # Python 2 raises IOError; Python 3 raises PermissionError, a subclass of OSError:
 except (IOError, OSError):
     pass
 else:
     sys.exit("For tests to work properly, you must NOT have permission to write to '%s'.\n"
-             "Change the permissions and try again." % sqdb2_dict['database_name'])
+             "Change the permissions and try again." % sqlite_partial_dict['database_name'])
 
 
 TEST_MYSQL = 'mysql' in weeutil.testing.get_test_dbs()
 
+# For each database type: the dictionary for a fully privileged user, the dictionary for a
+# user without privileges, and the exception expected when dropping with the latter.
+DB_CONFIGS = {
+    'sqlite': (sqlite_full_dict, sqlite_partial_dict, weedb.NoDatabaseError),
+    'mysql': (mysql_full_dict, mysql_partial_dict, weedb.PermissionError),
+}
+
 
 class TestErrors:
 
-    @pytest.fixture(autouse=True)
-    def setup(self):
-        """Drop the old databases, in preparation for running a test."""
-        if TEST_MYSQL:
-            try:
-                weedb.drop(mysql1_dict)
-            except weedb.NoDatabase:
-                pass
+    @pytest.fixture(params=weeutil.testing.get_test_dbs())
+    def dbs(self, request):
+        """Iterate over the database types to be tested. Yields a tuple
+        (full_dict, partial_dict, drop_nopermission_exception). The database is dropped
+        beforehand, in preparation for running a test."""
+        full_dict, partial_dict, drop_exc = DB_CONFIGS[request.param]
         try:
-            weedb.drop(sqdb1_dict)
+            weedb.drop(full_dict)
         except weedb.NoDatabase:
             pass
+        return full_dict, partial_dict, drop_exc
 
+    @pytest.mark.skipif(not TEST_MYSQL, reason="MySQL testing not enabled in WEEWX_TEST_DBS")
     def test_bad_host(self):
-        mysql_dict = dict(mysql1_dict)
+        mysql_dict = dict(mysql_full_dict)
         mysql_dict['host'] = 'foohost'
         with pytest.raises(weedb.CannotConnectError):
             weedb.connect(mysql_dict)
 
     @pytest.mark.skipif(not TEST_MYSQL, reason="MySQL testing not enabled in WEEWX_TEST_DBS")
     def test_bad_password(self):
-        mysql_dict = dict(mysql1_dict)
+        mysql_dict = dict(mysql_full_dict)
         mysql_dict['password'] = 'badpw'
         with pytest.raises(weedb.BadPasswordError):
             weedb.connect(mysql_dict)
 
-    def test_drop_nonexistent_database(self):
-        if TEST_MYSQL:
-            with pytest.raises(weedb.NoDatabase):
-                weedb.drop(mysql1_dict)
+    def test_drop_nonexistent_database(self, dbs):
+        db_dict, _, _ = dbs
         with pytest.raises(weedb.NoDatabase):
-            weedb.drop(sqdb1_dict)
+            weedb.drop(db_dict)
 
-    def test_drop_nopermission(self):
-        if TEST_MYSQL:
-            weedb.create(mysql1_dict)
-            with pytest.raises(weedb.PermissionError):
-                weedb.drop(mysql2_dict)
-        weedb.create(sqdb1_dict)
-        # Can't really test this one without setting up a file where
-        # we have no write permission
-        with pytest.raises(weedb.NoDatabaseError):
-            weedb.drop(sqdb2_dict)
+    def test_drop_nopermission(self, dbs):
+        db_dict, partial_dict, drop_exc = dbs
+        weedb.create(db_dict)
+        # For sqlite, we can't really test this without setting up a file where
+        # we have no write permission, so the "partial" database simply does not exist.
+        with pytest.raises(drop_exc):
+            weedb.drop(partial_dict)
 
-    def test_create_nopermission(self):
-        if TEST_MYSQL:
-            with pytest.raises(weedb.PermissionError):
-                weedb.create(mysql2_dict)
+    def test_create_nopermission(self, dbs):
+        _, partial_dict, _ = dbs
         with pytest.raises(weedb.PermissionError):
-            weedb.create(sqdb2_dict)
+            weedb.create(partial_dict)
 
-    def test_double_db_create(self):
-        if TEST_MYSQL:
-            weedb.create(mysql1_dict)
-            with pytest.raises(weedb.DatabaseExists):
-                weedb.create(mysql1_dict)
-        weedb.create(sqdb1_dict)
+    def test_double_db_create(self, dbs):
+        db_dict, _, _ = dbs
+        weedb.create(db_dict)
         with pytest.raises(weedb.DatabaseExists):
-            weedb.create(sqdb1_dict)
+            weedb.create(db_dict)
 
-    def test_open_nonexistent_database(self):
-        if TEST_MYSQL:
-            with pytest.raises(weedb.OperationalError):
-                connect = weedb.connect(mysql1_dict)
+    def test_open_nonexistent_database(self, dbs):
+        db_dict, _, _ = dbs
         with pytest.raises(weedb.OperationalError):
-            connect = weedb.connect(sqdb1_dict)
+            weedb.connect(db_dict)
 
     @pytest.mark.skipif(not TEST_MYSQL, reason="MySQL testing not enabled in WEEWX_TEST_DBS")
     def test_select_nonexistent_database(self):
-        mysql_dict = dict(mysql1_dict)
+        # There's no analogous operation with sqlite. You
+        # must create the database in order to open it.
+        mysql_dict = dict(mysql_full_dict)
         mysql_dict.pop('database_name')
         connect = weedb.connect(mysql_dict)
         cursor = connect.cursor()
@@ -132,67 +130,47 @@ class TestErrors:
         cursor.close()
         connect.close()
 
-        # There's no analogous operation with sqlite. You
-        # must create the database in order to open it.
+    def test_select_nonexistent_table(self, dbs):
+        db_dict, _, _ = dbs
+        weedb.create(db_dict)
+        connect = weedb.connect(db_dict)
+        cursor = connect.cursor()
+        cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
+        with pytest.raises(weedb.NoTableError):
+            cursor.execute("SELECT foo from fubar")
+        cursor.close()
+        connect.close()
 
-    def test_select_nonexistent_table(self):
-        def test(db_dict):
-            weedb.create(db_dict)
-            connect = weedb.connect(db_dict)
-            cursor = connect.cursor()
+    def test_double_table_create(self, dbs):
+        db_dict, _, _ = dbs
+        weedb.create(db_dict)
+        connect = weedb.connect(db_dict)
+        cursor = connect.cursor()
+        cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
+        with pytest.raises(weedb.TableExistsError):
             cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
-            with pytest.raises(weedb.NoTableError):
-                cursor.execute("SELECT foo from fubar")
-            cursor.close()
-            connect.close()
+        cursor.close()
+        connect.close()
 
-        if TEST_MYSQL:
-            test(mysql1_dict)
-        test(sqdb1_dict)
+    def test_select_nonexistent_column(self, dbs):
+        db_dict, _, _ = dbs
+        weedb.create(db_dict)
+        connect = weedb.connect(db_dict)
+        cursor = connect.cursor()
+        cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
+        with pytest.raises(weedb.NoColumnError):
+            cursor.execute("SELECT foo from bar")
+        cursor.close()
+        connect.close()
 
-    def test_double_table_create(self):
-        def test(db_dict):
-            weedb.create(db_dict)
-            connect = weedb.connect(db_dict)
-            cursor = connect.cursor()
-            cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
-            with pytest.raises(weedb.TableExistsError):
-                cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
-            cursor.close()
-            connect.close()
-
-        if TEST_MYSQL:
-            test(mysql1_dict)
-        test(sqdb1_dict)
-
-    def test_select_nonexistent_column(self):
-        def test(db_dict):
-            weedb.create(db_dict)
-            connect = weedb.connect(db_dict)
-            cursor = connect.cursor()
-            cursor.execute("CREATE TABLE bar (col1 int, col2 int)")
-            with pytest.raises(weedb.NoColumnError):
-                cursor.execute("SELECT foo from bar")
-            cursor.close()
-            connect.close()
-
-        if TEST_MYSQL:
-            test(mysql1_dict)
-        test(sqdb1_dict)
-
-    def test_duplicate_key(self):
-        def test(db_dict):
-            weedb.create(db_dict)
-            connect = weedb.connect(db_dict)
-            cursor = connect.cursor()
-            cursor.execute("CREATE TABLE test1 ( dateTime INTEGER NOT NULL PRIMARY KEY, col1 int, col2 int)")
-            cursor.execute("INSERT INTO test1 (dateTime, col1, col2) VALUES (1, 10, 20)")
-            with pytest.raises(weedb.IntegrityError):
-                cursor.execute("INSERT INTO test1 (dateTime, col1, col2) VALUES (1, 30, 40)")
-            cursor.close()
-            connect.close()
-
-        if TEST_MYSQL:
-            test(mysql1_dict)
-        test(sqdb1_dict)
-
+    def test_duplicate_key(self, dbs):
+        db_dict, _, _ = dbs
+        weedb.create(db_dict)
+        connect = weedb.connect(db_dict)
+        cursor = connect.cursor()
+        cursor.execute("CREATE TABLE test1 ( dateTime INTEGER NOT NULL PRIMARY KEY, col1 int, col2 int)")
+        cursor.execute("INSERT INTO test1 (dateTime, col1, col2) VALUES (1, 10, 20)")
+        with pytest.raises(weedb.IntegrityError):
+            cursor.execute("INSERT INTO test1 (dateTime, col1, col2) VALUES (1, 30, 40)")
+        cursor.close()
+        connect.close()
