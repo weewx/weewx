@@ -74,11 +74,11 @@ class TestMySQL:
         """Remove any databases we created."""
         with Cursor(user='weewx_full', password='weewx_full') as cursor:
             try:
-                cursor.execute("DROP DATABASE test_weewx_full")
+                cursor.execute("DROP DATABASE weewx_test_full")
             except OperationalError:
                 pass
             try:
-                cursor.execute("DROP DATABASE test_weewx_partial")
+                cursor.execute("DROP DATABASE weewx_test_partial")
             except OperationalError:
                 pass
 
@@ -100,33 +100,33 @@ class TestMySQL:
     def test_drop_nonexistent_database(self):
         with Cursor(user='weewx_full', password='weewx_full') as cursor:
             with pytest.raises(OperationalError) as e:
-                cursor.execute("DROP DATABASE test_weewx_full")
+                cursor.execute("DROP DATABASE weewx_test_full")
             assert get_error(e) == 1008
 
     def test_drop_nopermission(self):
         with Cursor(user='weewx_full', password='weewx_full') as cursor1:
-            cursor1.execute("CREATE DATABASE test_weewx_full")
+            cursor1.execute("CREATE DATABASE weewx_test_full")
             with Cursor(user='weewx_partial', password='weewx_partial') as cursor2:
                 with pytest.raises(OperationalError) as e:
-                    cursor2.execute("DROP DATABASE test_weewx_full")
+                    cursor2.execute("DROP DATABASE weewx_test_full")
                 assert get_error(e) == 1044
 
     def test_create_nopermission(self):
         with Cursor(user='weewx_partial', password='weewx_partial') as cursor:
             with pytest.raises(OperationalError) as e:
-                cursor.execute("CREATE DATABASE test_weewx_full")
+                cursor.execute("CREATE DATABASE weewx_test_full")
             assert get_error(e) == 1044
 
     def test_double_db_create(self):
         with Cursor(user='weewx_full', password='weewx_full') as cursor:
-            cursor.execute("CREATE DATABASE test_weewx_full")
+            cursor.execute("CREATE DATABASE weewx_test_full")
             with pytest.raises(ProgrammingError) as e:
-                cursor.execute("CREATE DATABASE test_weewx_full")
+                cursor.execute("CREATE DATABASE weewx_test_full")
             assert get_error(e) == 1007
 
     def test_open_nonexistent_database(self):
         with pytest.raises(OperationalError) as e:
-            with Cursor(user='weewx_full', password='weewx_full', database='test_weewx_full'):
+            with Cursor(user='weewx_full', password='weewx_full', database='weewx_test_full'):
                 pass
         assert get_error(e) == 1049
 
@@ -138,45 +138,45 @@ class TestMySQL:
             #   MySQL: raises OperationalError and returns 1049
             if using_maria_db:
                 with pytest.raises(ProgrammingError) as e:
-                    cursor.execute("SELECT foo from test_weewx_full.bar")
+                    cursor.execute("SELECT foo from weewx_test_full.bar")
                 assert get_error(e) == 1146
             else:
                 with pytest.raises(OperationalError) as e:
-                    cursor.execute("SELECT foo from test_weewx_full.bar")
+                    cursor.execute("SELECT foo from weewx_test_full.bar")
                 assert get_error(e) == 1049
 
     def test_select_nonexistent_table(self):
         with Cursor(user='weewx_full', password='weewx_full') as cursor:
-            cursor.execute("CREATE DATABASE test_weewx_full")
-            cursor.execute("CREATE TABLE test_weewx_full.bar (col1 int, col2 int)")
+            cursor.execute("CREATE DATABASE weewx_test_full")
+            cursor.execute("CREATE TABLE weewx_test_full.bar (col1 int, col2 int)")
             with pytest.raises(ProgrammingError) as e:
-                cursor.execute("SELECT foo from test_weewx_full.fubar")
+                cursor.execute("SELECT foo from weewx_test_full.fubar")
             assert get_error(e) == 1146
 
     def test_double_table_create(self):
         with Cursor(user='weewx_full', password='weewx_full') as cursor:
-            cursor.execute("CREATE DATABASE test_weewx_full")
-            cursor.execute("CREATE TABLE test_weewx_full.bar (col1 int, col2 int)")
+            cursor.execute("CREATE DATABASE weewx_test_full")
+            cursor.execute("CREATE TABLE weewx_test_full.bar (col1 int, col2 int)")
             with pytest.raises(OperationalError) as e:
-                cursor.execute("CREATE TABLE test_weewx_full.bar (col1 int, col2 int)")
+                cursor.execute("CREATE TABLE weewx_test_full.bar (col1 int, col2 int)")
             assert get_error(e) == 1050
 
     def test_select_nonexistent_column(self):
         with Cursor(user='weewx_full', password='weewx_full') as cursor:
-            cursor.execute("CREATE DATABASE test_weewx_full")
-            cursor.execute("CREATE TABLE test_weewx_full.bar (col1 int, col2 int)")
+            cursor.execute("CREATE DATABASE weewx_test_full")
+            cursor.execute("CREATE TABLE weewx_test_full.bar (col1 int, col2 int)")
             with pytest.raises(OperationalError) as e:
-                cursor.execute("SELECT foo from test_weewx_full.bar")
+                cursor.execute("SELECT foo from weewx_test_full.bar")
             assert get_error(e) == 1054
 
     def test_duplicate_key(self):
         with Cursor(user='weewx_full', password='weewx_full') as cursor:
-            cursor.execute("CREATE DATABASE test_weewx_full")
-            cursor.execute("CREATE TABLE test_weewx_full.test1 "
+            cursor.execute("CREATE DATABASE weewx_test_full")
+            cursor.execute("CREATE TABLE weewx_test_full.test1 "
                            "( dateTime INTEGER NOT NULL PRIMARY KEY, col1 int, col2 int)")
-            cursor.execute("INSERT INTO test_weewx_full.test1 "
+            cursor.execute("INSERT INTO weewx_test_full.test1 "
                            "(dateTime, col1, col2) VALUES (1, 10, 20)")
             with pytest.raises(IntegrityError) as e:
-                cursor.execute("INSERT INTO test_weewx_full.test1 (dateTime, col1, col2) "
+                cursor.execute("INSERT INTO weewx_test_full.test1 (dateTime, col1, col2) "
                                "VALUES (1, 30, 40)")
             assert get_error(e) == 1062

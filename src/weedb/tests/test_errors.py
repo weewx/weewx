@@ -17,14 +17,10 @@ import weeutil.testing
 # and the database for sqdb2 must be in a place where you do NOT have write permissions
 test_dir = weeutil.testing.get_test_dir()
 
-sqlite_full_dict = {
-    'database_name': os.path.join(test_dir, 'sqdb1.sdb'),
-    'driver': 'weedb.sqlite',
-    'timeout': '2'
-}
-sqlite_partial_dict = {'database_name': '/usr/local/sqdb2.sdb', 'driver': 'weedb.sqlite', 'timeout': '2'}
-mysql_full_dict = {'database_name': 'test_weewx_full', 'user': 'weewx_full', 'password': 'weewx_full', 'driver': 'weedb.mysql'}
-mysql_partial_dict = {'database_name': 'test_weewx_full', 'user': 'weewx_partial', 'password': 'weewx_partial', 'driver': 'weedb.mysql'}
+sqlite_full_dict = {'database_name': os.path.join(test_dir, 'test_scratch.sdb'), 'driver': 'weedb.sqlite', 'timeout': '2'}
+sqlite_partial_dict = {'database_name': '/usr/local/test_scratch.sdb', 'driver': 'weedb.sqlite', 'timeout': '2'}
+mysql_full_dict = {'database_name': 'weewx_test_full', 'user': 'weewx_full', 'password': 'weewx_full', 'driver': 'weedb.mysql'}
+mysql_partial_dict = {'database_name': 'weewx_test_full', 'user': 'weewx_partial', 'password': 'weewx_partial', 'driver': 'weedb.mysql'}
 
 # Double check that we have the necessary permissions (or lack thereof):
 try:
@@ -126,7 +122,7 @@ class TestErrors:
             with connect.cursor() as cursor:
                 # Earlier versions of MySQL would raise error number 1146, "Table doesn't exist".
                 with pytest.raises((weedb.NoDatabaseError, weedb.NoTableError)):
-                    cursor.execute("SELECT foo from test_weewx_full.bar")
+                    cursor.execute("SELECT foo from weewx_test_full.bar")
 
     def test_select_nonexistent_table(self, dbs):
         db_dict, _, _ = dbs

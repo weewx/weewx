@@ -59,11 +59,12 @@ def database(build_config, tmp_path):
     database_name = build_config['DataBindings']['wx_binding']['database']
     db_dict = weewx.manager.get_database_dict_from_config(build_config, database_name)
 
-    # Keep databases created by individual tests separate from the generated data.
+    # The databases specified in testgen.conf are used by the generated fake data. Keep all the
+    # other information the same, except use a scratch database.
     if db_dict['driver'] == 'weedb.sqlite':
-        db_dict['database_name'] = str(tmp_path / 'archive.sdb')
+        db_dict['database_name'] = str(tmp_path / 'weewx_test_scratch.sdb')
     else:
-        db_dict['database_name'] = 'test_weedb'
+        db_dict['database_name'] = 'weewx_test_scratch'
 
     try:
         weedb.drop(db_dict)

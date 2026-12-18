@@ -32,22 +32,12 @@ drop user if exists 'weewx_partial';
 create user 'weewx' identified by 'weewx';
 create user 'weewx_full' identified by 'weewx_full';
 create user 'weewx_partial' identified by 'weewx_partial';
-grant select, update, create, delete, drop, insert on test.*           to 'weewx';
-grant select, update, create, delete, drop, insert on test_alt_weewx.* to 'weewx';
-grant select, update, create, delete, drop, insert on test_alt_weewx.* to 'weewx_full';
-grant select, update, create, delete, drop, insert on test_scratch.*   to 'weewx';
-grant select, update, create, delete, drop, insert on test_sim.*       to 'weewx';
-grant select, update, create, delete, drop, insert on test_sim.*       to 'weewx_full';
-grant select, update, create, delete, drop, insert on test_weedb.*     to 'weewx';
-grant select, update, create, delete, drop, insert on test_weedb.*     to 'weewx_full';
-grant select, update, create, delete, drop, insert on test_weewx.*     to 'weewx';
-grant select, update, create, delete, drop, insert on test_weewx.*     to 'weewx_full';
-grant select, update, create, delete, drop, insert on test_weewx_full.*       to 'weewx';
-grant select, update, create, delete, drop, insert on test_weewx_partial.*    to 'weewx';
-grant select, update, create, delete, drop, insert on test_weewx_full.*       to 'weewx_full';
-grant select, update, create, delete, drop, insert on test_weewx_partial.*    to 'weewx_full';
-grant select, update, create, delete, drop, insert on test_weewx_partial.*    to 'weewx_partial';
-grant select, update, create, delete, drop, insert on weewx.*          to 'weewx';
+grant select, update, create, delete, drop, insert on weewx_test_full.*    to 'weewx_full';
+grant select, update, create, delete, drop, insert on weewx.*              to 'weewx';
+grant select, update, create, delete, drop, insert on weewx_test.*         to 'weewx';
+grant select, update, create, delete, drop, insert on weewx_test_alt.*     to 'weewx';
+grant select, update, create, delete, drop, insert on weewx_test_sim.*     to 'weewx';
+grant select, update, create, delete, drop, insert on weewx_test_scratch.* to 'weewx';
 EOF
 if [ $? -eq 0 ]; then
     echo "Finished setting up MySQL."

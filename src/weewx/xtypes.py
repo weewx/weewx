@@ -1240,9 +1240,9 @@ class DailySummaries(XType):
         if not hasattr(db_manager, 'daykeys') or obs_type not in db_manager.daykeys:
             raise weewx.UnknownType(obs_type)
 
-        # We cannot use the day summaries if the starting and ending times of the aggregation
-        # interval are not on midnight boundaries, and are not the first or last records in the
-        # database.
+        # We can use the day summaries only if the starting time is on a midnight boundary, or is
+        # the first record in the datbase, and if the ending time is also on a midnight boundary or
+        # is the last time in the database.
         if db_manager.first_timestamp is None or db_manager.last_timestamp is None:
             raise weewx.UnknownAggregation(aggregate_type)
         if not (isStartOfDay(timespan[0]) or timespan[0] == db_manager.first_timestamp) \

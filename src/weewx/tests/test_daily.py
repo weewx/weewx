@@ -30,8 +30,6 @@ weeutil.logger.setup('weetest_daily')
 
 day_keys = [x[0] for x in tst_schema.schema['day_summaries']]
 
-cwd = None
-
 skin_dict = {'Units': {'Trend': {'time_delta': 3600, 'time_grace': 300},
                        'DegreeDay': {'heating_base': "65, degree_F",
                                      'cooling_base': "65, degree_C"}}}
@@ -41,13 +39,8 @@ default_formatter = weewx.units.get_default_formatter()
 
 @pytest.fixture(autouse=True)
 def setup(config_dict):
-    global cwd
-
-    # Save and set the current working directory in case some service changes it.
-    if not cwd:
-        cwd = os.getcwd()
-    else:
-        os.chdir(cwd)
+    # Save the current working directory in case some service changes it.
+    cwd = os.getcwd()
 
     # Remove the old HTML directory:
     try:
@@ -60,6 +53,11 @@ def setup(config_dict):
             print("Reason:", e, file=sys.stderr)
             print("Aborting", file=sys.stderr)
             exit(1)
+
+    yield
+
+    # Restore the working directory
+    os.chdir(cwd)
 
 
 def test_create_stats(config_dict):

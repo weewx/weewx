@@ -165,12 +165,10 @@ test-setup:
 test-setup-ci:
 	MYSQL_NO_OPTS=1 src/weedb/tests/setup_mysql.sh
 
-MYSQLCLEAN="drop database test_weewx;\n\
-drop database test_alt_weewx;\n\
-drop database test_sim;\n\
-drop database test_weewx1;\n\
-drop database test_weewx2;\n\
-drop database test_scratch;\n"
+MYSQLCLEAN="drop database weewx_test;\n\
+			drop database weewx_test_alt;\n\
+			drop database weewx_test_sim;\n\
+			drop database weewx_test_scratch;\n"
 
 test-clean:
 	rm -rf $(TESTDIR)

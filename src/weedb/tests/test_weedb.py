@@ -24,7 +24,7 @@ sqlite_db_dict = {
     'driver': 'weedb.sqlite',
     'timeout': '2'
 }
-mysql_db_dict = {'database_name': 'test_weewx_full',
+mysql_db_dict = {'database_name': 'weewx_test_full',
                  'user': 'weewx_full',
                  'password': 'weewx_full',
                  'driver': 'weedb.mysql'}
