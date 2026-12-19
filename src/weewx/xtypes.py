@@ -441,7 +441,7 @@ class ArchiveTable(XType):
         'not_null': "SELECT 1 FROM %(table_name)s "
                     "WHERE dateTime > %(start)s AND dateTime <= %(stop)s "
                     "AND %(sql_type)s IS NOT NULL LIMIT 1",
-        'tderiv': "SELECT (b.%(sql_type)s - a.%(sql_type)s) / (b.dateTime-a.dateTime) "
+        'tderiv': "SELECT (b.%(sql_type)s - a.%(sql_type)s) / NULLIF(b.dateTime-a.dateTime, 0) "
                   "FROM %(table_name)s a, %(table_name)s b "
                   "WHERE b.dateTime = (SELECT MAX(dateTime) FROM %(table_name)s "
                   "WHERE dateTime >= %(start)s AND dateTime <= %(stop)s "
