@@ -557,7 +557,7 @@ class Manager:
                 raise
             set_stmt = ', '.join(["%s=?" % k for k in key_list])
             # Use the appropriate NULL-safe equality operator
-            eq = "<=>" if self.connection.dbtype == "mysql" else "IS"
+            eq = self.connection.equality_op
             where_stmt = ' AND '.join(["%s %s ?" % (k, eq) for k in key_list])
             sql_update_stmt = "UPDATE %s SET %s WHERE dateTime = ? AND NOT (%s)" \
                               % (self.table_name, set_stmt, where_stmt)

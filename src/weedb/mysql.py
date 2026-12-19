@@ -240,6 +240,11 @@ class Connection(weedb.Connection):
             # or None, if the variable does not exist.
             return row
 
+    @property
+    def equality_op(self):
+        """Return null-safe equality operator."""
+        return '<=>'
+
     group_defs = {
         'day': "GROUP BY TRUNCATE((TO_DAYS(FROM_UNIXTIME(dateTime)) "
                "- TO_DAYS(FROM_UNIXTIME(%(sod)s)))/ %(agg_days)s, 0) ",

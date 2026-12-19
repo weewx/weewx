@@ -257,6 +257,11 @@ class Connection(weedb.Connection):
         global has_math
         return has_math
 
+    @property
+    def equality_op(self):
+        """Return null-safe equality operator."""
+        return 'IS'
+
     group_defs = {
         'day': "GROUP BY CAST("
                "    (julianday(dateTime,'unixepoch','localtime') - 0.5 "
