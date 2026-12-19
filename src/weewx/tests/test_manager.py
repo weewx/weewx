@@ -85,7 +85,7 @@ def check_weights(db_manager):
         result4 = db_manager.getSql("SELECT SUM(sumtime) FROM archive_day_%s" % key)
         assert result3 == result4
 
-        result5 = db_manager.getSql("SELECT SUM(%s * `interval` * 60) FROM archive"
+        result5 = db_manager.getSql("SELECT SUM(%s * interval * 60) FROM archive"
                                     % archive_key)
         result6 = db_manager.getSql("SELECT SUM(wsum) FROM archive_day_%s" % key)
         if result5[0] is None:
@@ -158,7 +158,7 @@ class TestRetry:
             # Use BEGIN IMMEDIATE to get a reserved lock immediately.
             cursor = conn_lock.cursor()
             cursor.execute("BEGIN IMMEDIATE")
-            cursor.execute("INSERT INTO archive (dateTime, usUnits, `interval`) VALUES (?, ?, ?)",
+            cursor.execute("INSERT INTO archive (dateTime, usUnits, interval) VALUES (?, ?, ?)",
                            (stop_ts + interval_secs, weewx.US, 5))
             # Wait for 2 seconds before finishing the transaction (releasing the lock)
             time.sleep(2)
