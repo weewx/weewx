@@ -537,17 +537,24 @@ class Manager:
         q_str = ','.join('?' * len(key_list))
         # Form the SQL insert statement:
         sql_insert_stmt = "INSERT INTO %s (%s) VALUES (%s)" % (self.table_name, k_str, q_str)
-        try:
+
+        # If updates are allowed, first check whether the record already exists. We do not rely on
+        # a failed INSERT: under some databases (e.g., PostgreSQL), a failed statement aborts the
+        # whole transaction, so no further statements could be executed.
+        exists = False
+        if update:
+            cursor.execute("SELECT 1 FROM %s WHERE dateTime = ?" % self.table_name,
+                           (record['dateTime'],))
+            exists = cursor.fetchone() is not None
+
+        if not exists:
             cursor.execute(sql_insert_stmt, value_list)
             if log_success:
                 log.info("Added record %s to database '%s'",
                          timestamp_to_string(record['dateTime']),
                          self.database_name)
             return 'inserted'
-
-        except weedb.IntegrityError:
-            if not update:
-                raise
+        else:
             set_stmt = ', '.join(["%s=?" % k for k in key_list])
             # Use the appropriate NULL-safe equality operator
             eq = self.connection.equality_op
