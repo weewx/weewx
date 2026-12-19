@@ -21,6 +21,8 @@ sqlite_full_dict = {'database_name': os.path.join(test_dir, 'test_scratch.sdb'),
 sqlite_partial_dict = {'database_name': '/usr/local/test_scratch.sdb', 'driver': 'weedb.sqlite', 'timeout': '2'}
 mysql_full_dict = {'database_name': 'weewx_test_full', 'user': 'weewx_full', 'password': 'weewx_full', 'driver': 'weedb.mysql'}
 mysql_partial_dict = {'database_name': 'weewx_test_full', 'user': 'weewx_partial', 'password': 'weewx_partial', 'driver': 'weedb.mysql'}
+postgres_full_dict = {'database_name': 'weewx_test_full', 'user': 'weewx_full', 'password': 'weewx_full', 'driver': 'user.postgresql'}
+postgres_partial_dict = {'database_name': 'weewx_test_full', 'user': 'weewx_partial', 'password': 'weewx_partial', 'driver': 'user.postgresql'}
 
 # Double check that we have the necessary permissions (or lack thereof):
 try:
@@ -52,6 +54,7 @@ TEST_MYSQL = 'mysql' in weeutil.testing.get_test_dbs()
 DB_CONFIGS = {
     'sqlite': (sqlite_full_dict, sqlite_partial_dict, weedb.NoDatabaseError),
     'mysql': (mysql_full_dict, mysql_partial_dict, weedb.PermissionError),
+    'postgres': (postgres_full_dict, postgres_partial_dict, weedb.PermissionError)
 }
 
 
