@@ -1403,8 +1403,18 @@ def latlon_string(ll, hemi, which, format_list=None):
     frac, deg = math.modf(labs)
     minutes = frac * 60.0
     format_list = format_list or ["%02d", "%03d", "%05.2f"]
+    minutes_str = format_list[2] % minutes
+    try:
+        # Minutes just below 60 can round up to an invalid 60 (e.g. 60.00);
+        # carry into the degrees instead. Checking the formatted value
+        # respects whatever precision the minutes format uses.
+        if float(minutes_str) >= 60.0:
+            deg += 1
+            minutes_str = format_list[2] % 0.0
+    except ValueError:
+        pass
     return ((format_list[0] if which == 'lat' else format_list[1]) % deg,
-            format_list[2] % minutes,
+            minutes_str,
             hemi[0] if ll >= 0 else hemi[1])
 
 
