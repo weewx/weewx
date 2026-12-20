@@ -340,3 +340,13 @@ class TestWunderground:
 
         assert service.archive_thread.server_url == custom_url
         assert service.loop_thread.server_url == custom_url
+
+
+@pytest.mark.parametrize('temp, expected', [
+    (-99.5, '...'), (-99.0, '-99'), (-4.0, '-04'), (-0.5, '-01'),
+    (-0.4, '000'), (2.5, '003'), (None, '...'),
+])
+def test_cwop_temperature(temp, expected):
+    thread = weewx.restx.CWOPThread(queue.Queue(), {}, 'TEST', '-1', 45, -120, 'Simulator')
+    packet = thread.get_tnc_packet(dict(get_record(), outTemp=temp))
+    assert 't%sr' % expected in packet
