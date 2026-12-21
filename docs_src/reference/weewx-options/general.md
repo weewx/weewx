@@ -55,9 +55,10 @@ runtime engine. Default is every `10800` (3 hours).
 
 If set to `true`, the engine will log every event it dispatches to a registered
 callback (for example, `NEW_LOOP_PACKET` or `NEW_ARCHIVE_RECORD`), together with
-its contents. The events are logged at the debug level, so they appear only if
-[`debug`](#debug) is `1` or greater. This can be very verbose, so it is useful
-mostly for troubleshooting services and extensions. Default is `false`.
+its contents. The events are logged at the debug level. With the default
+logging configuration, they appear only if [`debug`](#debug) is `1` or greater.
+This can be very verbose, so it is useful mostly for troubleshooting services
+and extensions. Default is `false`.
 
 #### loop_on_init
 
