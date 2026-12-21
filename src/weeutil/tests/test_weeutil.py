@@ -1046,6 +1046,17 @@ def test_is_iterable():
 def test_latlon_string():
     assert latlon_string(-12.3, ('N', 'S'), 'lat') == ('12', '18.00', 'S')
     assert latlon_string(-123.3, ('E', 'W'), 'long') == ('123', '18.00', 'W')
+    # Minutes that round up to 60 must carry into the degrees, so the
+    # result never holds an invalid 60.00 minutes (e.g. in a CWOP packet):
+    assert latlon_string(22.999999, ('N', 'S'), 'lat') == ('23', '00.00', 'N')
+    assert latlon_string(-22.999999, ('N', 'S'), 'lat') == ('23', '00.00', 'S')
+    assert latlon_string(179.999999, ('E', 'W'), 'lon') == ('180', '00.00', 'E')
+    # Just below the rounding threshold, minutes stay at 59.99:
+    assert latlon_string(22.9999, ('N', 'S'), 'lat') == ('22', '59.99', 'N')
+    # The carry must also work when the minutes format has a suffix that
+    # float() cannot parse, e.g. a minute mark:
+    assert latlon_string(22.999999, ('N', 'S'), 'lat',
+                         ["%02d", "%03d", "%05.2f′"]) == ('23', '00.00′', 'N')
 
 
 def test_timespanbinder_length():
