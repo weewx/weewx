@@ -3,6 +3,9 @@ WeeWX change history
 
 ### 5.7.0 dd-MMM-YYYY
 
+Made a series of changes to the WeeWX core to allow compatibility with the 
+WeeWX PostgreSQL database extension. 
+
 Added the actions `weectl report enable NAME` and `weectl report disable NAME`.
 They turn a report on or off by setting option `enable` in the report's section
 of `weewx.conf`, without the need to edit the file by hand.

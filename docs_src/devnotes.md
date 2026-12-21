@@ -577,10 +577,10 @@ done by a `make` target:
     make test-setup
 
 The environment variable `WEEWX_TEST_DBS` is a comma-separated list of the
-database types to test. Valid types are `sqlite` and `mysql`. The default is
-`sqlite,mysql`. It applies to both the `weewx` and the `weedb` tests. If a
-MySQL/MariaDB server is not available or not configured, leave `mysql` out of
-the list:
+database types to test. Valid types are `sqlite` and `mysql`, although the tests
+have also been set up to test `postgres` with a bit of effort. The default is
+`sqlite,mysql`. If a MySQL/MariaDB server is not available or not configured,
+leave `mysql` out of the list:
 
     WEEWX_TEST_DBS=sqlite make test
 
