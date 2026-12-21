@@ -1053,6 +1053,10 @@ def test_latlon_string():
     assert latlon_string(179.999999, ('E', 'W'), 'lon') == ('180', '00.00', 'E')
     # Just below the rounding threshold, minutes stay at 59.99:
     assert latlon_string(22.9999, ('N', 'S'), 'lat') == ('22', '59.99', 'N')
+    # The carry must also work when the minutes format has a suffix that
+    # float() cannot parse, e.g. a minute mark:
+    assert latlon_string(22.999999, ('N', 'S'), 'lat',
+                         ["%02d", "%03d", "%05.2f′"]) == ('23', '00.00′', 'N')
 
 
 def test_timespanbinder_length():
