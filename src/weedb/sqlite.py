@@ -270,10 +270,10 @@ class Connection(weedb.Connection):
                "AS int)",
         'month': "GROUP BY strftime('%%Y-%%m',dateTime,'unixepoch','localtime') ",
         'year': "GROUP BY strftime('%%Y',dateTime,'unixepoch','localtime') ",
-        # Time slices of 'step' seconds. Slice "n" holds the records with
+        # Time buckets of 'step' seconds. Slice "n" holds the records with
         # start + n * step < dateTime <= start + (n + 1) * step. The division is an integer
         # one, because all three are integers.
-        'time_slice': "GROUP BY (dateTime - %(start)s - 1) / %(step)s ",
+        'time_bucket': "GROUP BY (dateTime - %(start)s - 1) / %(step)s ",
     }
 
     @staticmethod
