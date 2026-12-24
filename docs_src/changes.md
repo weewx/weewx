@@ -10,6 +10,8 @@ of `weewx.conf`, without the need to edit the file by hand.
 Cumulative plots have become more comprehensive, with the ability to reset the
 total at midnight, start of a week, month, or year. 
 
+Fix rounding of sub-zero Fahrenheit temperatures to CWOP. PR #1240.
+
 
 ### 5.6.0 21-Nov-2026
 
