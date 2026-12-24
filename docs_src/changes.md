@@ -10,6 +10,12 @@ of `weewx.conf`, without the need to edit the file by hand.
 Cumulative plots have become more comprehensive, with the ability to reset the
 total at midnight, start of a week, month, or year. 
 
+The `report_timing` option `@createIfMissing` now works with a relative
+`SKIN_ROOT` and `HTML_ROOT`, such as the defaults `skins` and `public_html`.
+They were not resolved against `WEEWX_ROOT`, so the check never found the skin
+and the report only ran on its schedule. A quoted value with a space before the
+option, such as `"@monthly, @createIfMissing"`, is now also accepted.
+
 
 ### 5.6.0 21-Nov-2026
 
