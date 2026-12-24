@@ -39,8 +39,8 @@ tinted chart area:
 ``` ini
 [ImageGenerator]
     ...
-    image_background_color = #00000000
-    chart_background_color = #ffffff40
+    image_background_color = "#00000000"
+    chart_background_color = "#ffffff40"
     ...
 ```
 
