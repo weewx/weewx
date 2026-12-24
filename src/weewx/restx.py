@@ -86,6 +86,7 @@ of various RESTful services.
 import datetime
 import http.client
 import logging
+import math
 import platform
 import queue
 import random
@@ -1399,7 +1400,12 @@ class CWOPThread(RESTThread):
         _wt_list = []
         for _obs_type in ['windDir', 'windSpeed', 'windGust', 'outTemp']:
             _v = record.get(_obs_type)
-            _wt_list.append("%03d" % int(_v + 0.5) if _v is not None else '...')
+            if _v is None:
+                _wt_list.append('...')
+                continue
+            # Round half away from zero, including temperatures below 0 F.
+            _rounded = int(_v + math.copysign(0.5, _v))
+            _wt_list.append("%03d" % _rounded if -99 <= _rounded <= 999 else '...')
         _wt_str = "_%s/%sg%st%s" % tuple(_wt_list)
 
         # Rain
