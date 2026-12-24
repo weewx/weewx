@@ -174,11 +174,11 @@ class ImageGenerator(weewx.reportengine.ReportGenerator):
         # Set day/night display
         plot.setLocation(self.stn_info.latitude_f, self.stn_info.longitude_f)
         plot.setDayNight(to_bool(plot_options.get('show_daynight', False)),
-                         weeplot.utilities.tobgr(plot_options.get('daynight_day_color',
+                         weeplot.utilities.torgba(plot_options.get('daynight_day_color',
                                                                   '0xffffff')),
-                         weeplot.utilities.tobgr(plot_options.get('daynight_night_color',
+                         weeplot.utilities.torgba(plot_options.get('daynight_night_color',
                                                                   '0xf0f0f0')),
-                         weeplot.utilities.tobgr(plot_options.get('daynight_edge_color',
+                         weeplot.utilities.torgba(plot_options.get('daynight_edge_color',
                                                                   '0xefefef')))
 
         # Calculate the domain over which we should check for non-null data. It will be
@@ -289,9 +289,9 @@ class ImageGenerator(weewx.reportengine.ReportGenerator):
 
             # See if a color has been explicitly requested.
             color = line_options.get('color')
-            if color is not None: color = weeplot.utilities.tobgr(color)
+            if color is not None: color = weeplot.utilities.torgba(color)
             fill_color = line_options.get('fill_color')
-            if fill_color is not None: fill_color = weeplot.utilities.tobgr(fill_color)
+            if fill_color is not None: fill_color = weeplot.utilities.torgba(fill_color)
 
             # Get the line width, if explicitly requested.
             width = to_int(line_options.get('width'))
