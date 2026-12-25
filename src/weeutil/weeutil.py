@@ -1710,7 +1710,7 @@ def rounder(x, ndigits):
     elif isinstance(x, Polar):
         return Polar(round(x.mag, ndigits), round(x.dir, ndigits))
     elif isinstance(x, float):
-        return round(x, ndigits) if ndigits else int(x)
+        return int(round(x)) if ndigits == 0 else round(x, ndigits)
     elif is_iterable(x):
         return [rounder(v, ndigits) for v in x]
     return x

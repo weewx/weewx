@@ -32,6 +32,10 @@ def test_rounder():
     assert rounder(1.2345, 2) == 1.23
     assert rounder(1.2345, 0) == 1
     assert isinstance(rounder(1.2345, 0), int)
+    # Zero digits means round to a whole number, not truncate toward zero
+    assert rounder(1.6, 0) == 2
+    assert rounder(-1.6, 0) == -2
+    assert rounder([1.6, -1.6], 0) == [2, -2]
     assert rounder([1.2345, 6.73848, 4.2901], 2) == [1.23, 6.74, 4.29]
     assert rounder(complex(1.2345, -2.1191), 2) == complex(1.23, -2.12)
     assert rounder([complex(1.2345, -2.1191), complex(5.1921, 11.2092)], 2) == [

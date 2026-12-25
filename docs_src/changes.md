@@ -26,6 +26,9 @@ and the report only ran on its schedule. A quoted value with a space before the
 option, such as `"@monthly, @createIfMissing"`, is now also accepted.
 [PR #1243](https://github.com/weewx/weewx/pull/1243).
 
+Fixed problem when rounding negative numbers. 
+[PR #1244](https://github.com/weewx/weewx/pull/1244)
+
 
 ### 5.6.0 21-Nov-2026
 
