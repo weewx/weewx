@@ -10,13 +10,21 @@ of `weewx.conf`, without the need to edit the file by hand.
 Cumulative plots have become more comprehensive, with the ability to reset the
 total at midnight, start of a week, month, or year. 
 
-Fix rounding of sub-zero Fahrenheit temperatures to CWOP. PR #1240.
+Fix rounding of sub-zero Fahrenheit temperatures to CWOP. 
+[PR #1240](https://github.com/weewx/weewx/pull/1240).
+
+Fixed problem where latitude and longitude positions could be rounded to
+invalid degrees. [PR #1241](https://github.com/weewx/weewx/pull/1241).
+
+Documented the heretofore undocumented `log_events` option. 
+[PR #1242](https://github.com/weewx/weewx/pull/1242).
 
 The `report_timing` option `@createIfMissing` now works with a relative
 `SKIN_ROOT` and `HTML_ROOT`, such as the defaults `skins` and `public_html`.
 They were not resolved against `WEEWX_ROOT`, so the check never found the skin
 and the report only ran on its schedule. A quoted value with a space before the
 option, such as `"@monthly, @createIfMissing"`, is now also accepted.
+[PR #1243](https://github.com/weewx/weewx/pull/1243).
 
 
 ### 5.6.0 21-Nov-2026
