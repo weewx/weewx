@@ -7,6 +7,8 @@
 
 import locale
 import logging
+import os
+import time
 from pathlib import Path
 
 import pytest
@@ -15,7 +17,7 @@ import weeutil.config
 import weeutil.logger
 import weeutil.weeutil
 import weewx
-from weewx.reportengine import build_skin_dict, set_locale
+from weewx.reportengine import build_skin_dict, set_locale, ReportTiming
 
 log = logging.getLogger(__name__)
 weewx.debug = 1
@@ -206,3 +208,61 @@ def test_set_locale_falls_back_to_default(monkeypatch):
         assert current_locale == 'C'
         assert locale.setlocale(locale.LC_ALL) == 'C'
     assert locale.setlocale(locale.LC_ALL) == original_locale
+
+
+# A time in the middle of a month, so @monthly on its own doesn't trigger
+MID_MONTH_TS = int(time.mktime((2026, 12, 15, 10, 0, 0, 0, 0, -1)))
+
+
+@pytest.mark.parametrize('raw_line', ['@monthly,@createIfMissing',
+                                      '@monthly, @createIfMissing',
+                                      ['@monthly', '@createIfMissing'],
+                                      ['@monthly', ' @createIfMissing']])
+def test_create_if_missing_parsing(raw_line):
+    timing = ReportTiming(raw_line, {}, MID_MONTH_TS)
+    assert timing.is_valid, timing.validation_error
+    assert timing.create_if_missing
+    assert timing.raw_line == '@monthly'
+
+
+def create_if_missing_skin(weewx_root):
+    """Make a skin with one template, whose output doesn't exist yet, under weewx_root"""
+    skin_dir = weewx_root / 'skins' / 'Test'
+    skin_dir.mkdir(parents=True)
+    (skin_dir / 'index.html.tmpl').write_text('test')
+    (weewx_root / 'public_html').mkdir()
+    return {'SKIN_ROOT': 'skins',
+            'HTML_ROOT': 'public_html',
+            'skin': 'Test',
+            'CheetahGenerator': {'ToDate': {'index': {'template': 'index.html.tmpl'}}}}
+
+
+def test_create_if_missing_relative_roots(tmp_path, monkeypatch):
+    # SKIN_ROOT and HTML_ROOT are relative to WEEWX_ROOT, which isn't the working directory
+    weewx_root = tmp_path / 'weewx-data'
+    skin_dict = create_if_missing_skin(weewx_root)
+    monkeypatch.chdir(tmp_path)
+
+    timing = ReportTiming('@monthly, @createIfMissing', skin_dict, MID_MONTH_TS,
+                          weewx_root=str(weewx_root))
+    assert timing.is_triggered(MID_MONTH_TS, MID_MONTH_TS - 300) is True
+
+    # Once the output exists and is newer than the template, fall back to the schedule
+    output = weewx_root / 'public_html' / 'index.html'
+    output.write_text('test')
+    template_mtime = (weewx_root / 'skins' / 'Test' / 'index.html.tmpl').stat().st_mtime
+    os.utime(output, (template_mtime + 60, template_mtime + 60))
+    assert timing.is_triggered(MID_MONTH_TS, MID_MONTH_TS - 300) is False
+
+
+def test_create_if_missing_absolute_roots(tmp_path, monkeypatch):
+    # Absolute roots are used as they are, whatever WEEWX_ROOT is
+    weewx_root = tmp_path / 'weewx-data'
+    skin_dict = create_if_missing_skin(weewx_root)
+    skin_dict['SKIN_ROOT'] = str(weewx_root / 'skins')
+    skin_dict['HTML_ROOT'] = str(weewx_root / 'public_html')
+    monkeypatch.chdir(tmp_path)
+
+    timing = ReportTiming('@monthly,@createIfMissing', skin_dict, MID_MONTH_TS,
+                          weewx_root='/nonexistent')
+    assert timing.is_triggered(MID_MONTH_TS, MID_MONTH_TS - 300) is True
