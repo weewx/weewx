@@ -664,6 +664,23 @@ def tobgr(x):
     return x
 
 
+def torgba(x):
+    """Convert a color to an (r, g, b, a) tuple.
+
+    Supports the same range of inputs as tobgr, but also supports colors
+    with an alpha channel: #RGBA and #RRGGBBAA.
+    """
+    if isinstance(x, tuple):
+        return x if len(x) == 4 else tuple(x) + (255,)
+    if isinstance(x, str) and not x.startswith('0x'):
+        try:
+            return ImageColor.getcolor(x, 'RGBA')
+        except ValueError:
+            pass
+    bgr = tobgr(x)
+    return bgr & 0xff, (bgr >> 8) & 0xff, (bgr >> 16) & 0xff, 255
+
+
 if __name__ == "__main__":
     import doctest
 
