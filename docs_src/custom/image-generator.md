@@ -31,16 +31,26 @@ The chart itself will have a background color of `#d8d8d8` (a little darker
 gray), and the gridlines will be `#a0a0a0` (still darker). The other options
 farther down (not shown) will also apply to all plots.
 
-Any color option can include an alpha (transparency) channel, written as
-`#RRGGBBAA` or `#RGBA`, where `00` is fully transparent and `ff` is fully opaque.
-For example, this produces a PNG with a transparent background and a faintly
-tinted chart area:
+### Colors
+
+Color options can be written using RGB hexadecimal notion `#rgb`, `#rgba`, 
+`#rrggbb`, or `#rrggbbaa`, where `r` is red, `g` is green, `b` is blue 
+and `a` is alpha (also called ‘opacity’). For example, `#ff0000` specifies pure 
+red, and `#ff0000cc` specifies red with 80% opacity (`cc` is 204 in decimal 
+form, and 204 / 255 = 0.8).
+
+Alternatively, a color can be specified using 
+[common HTML color names](https://www.w3schools.com/colors/colors_names.asp).
+
+As an example, this section produces a PNG with a transparent background, a
+white chart area, and blue gridlines:
 
 ``` ini
 [ImageGenerator]
     ...
     image_background_color = "#00000000"
-    chart_background_color = "#ffffff40"
+    chart_background_color = "#ffffff"
+    chart_gridline_color = blue
     ...
 ```
 

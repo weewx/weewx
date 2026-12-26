@@ -32,6 +32,9 @@ option, such as `"@monthly, @createIfMissing"`, is now also accepted.
 Fixed problem when rounding negative numbers. 
 [PR #1244](https://github.com/weewx/weewx/pull/1244)
 
+Added the ability to specify an 'alpha' channel to RGB numbers. 
+[PR #1245](https://github.com/weewx/weewx/pull/1245)
+
 
 ### 5.6.0 21-Nov-2026
 
