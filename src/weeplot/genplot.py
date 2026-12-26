@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import weeplot.utilities
 import weeutil.weeutil
-from weeplot.utilities import tobgr
+from weeplot.utilities import torgba
 from weeutil.weeutil import max_with_none, min_with_none, to_bool, option_as_list
 
 # Test if this version of Pillow has ImageFont.getbbox. If not, we will activate a workaround.
@@ -44,15 +44,15 @@ class GeneralPlot:
 
         self.image_width            = int(plot_dict.get('image_width', 300)) * self.anti_alias
         self.image_height           = int(plot_dict.get('image_height', 180)) * self.anti_alias
-        self.image_background_color = tobgr(plot_dict.get('image_background_color', '0xf5f5f5'))
+        self.image_background_color = torgba(plot_dict.get('image_background_color', '0xf5f5f5'))
 
-        self.chart_background_color = tobgr(plot_dict.get('chart_background_color', '0xd8d8d8'))
-        self.chart_gridline_color   = tobgr(plot_dict.get('chart_gridline_color', '0xa0a0a0'))
+        self.chart_background_color = torgba(plot_dict.get('chart_background_color', '0xd8d8d8'))
+        self.chart_gridline_color   = torgba(plot_dict.get('chart_gridline_color', '0xa0a0a0'))
         color_list                  = option_as_list(plot_dict.get('chart_line_colors', ['0xff0000', '0x00ff00', '0x0000ff']))
         fill_color_list             = option_as_list(plot_dict.get('chart_fill_colors', color_list))
         width_list                  = option_as_list(plot_dict.get('chart_line_width', [1, 1, 1]))
-        self.chart_line_colors      = [tobgr(v) for v in color_list]
-        self.chart_fill_colors      = [tobgr(v) for v in fill_color_list]
+        self.chart_line_colors      = [torgba(v) for v in color_list]
+        self.chart_fill_colors      = [torgba(v) for v in fill_color_list]
         self.chart_line_widths      = [int(v) for v in width_list]
 
 
@@ -61,18 +61,18 @@ class GeneralPlot:
 
         self.unit_label             = None
         self.unit_label_font_path   = plot_dict.get('unit_label_font_path')
-        self.unit_label_font_color  = tobgr(plot_dict.get('unit_label_font_color', '0x000000'))
+        self.unit_label_font_color  = torgba(plot_dict.get('unit_label_font_color', '0x000000'))
         self.unit_label_font_size   = int(plot_dict.get('unit_label_font_size', 10)) * self.anti_alias
         self.unit_label_position    = (10 * self.anti_alias, 0)
 
         self.bottom_label           = u""
         self.bottom_label_font_path = plot_dict.get('bottom_label_font_path')
-        self.bottom_label_font_color= tobgr(plot_dict.get('bottom_label_font_color', '0x000000'))
+        self.bottom_label_font_color= torgba(plot_dict.get('bottom_label_font_color', '0x000000'))
         self.bottom_label_font_size = int(plot_dict.get('bottom_label_font_size', 10)) * self.anti_alias
         self.bottom_label_offset    = int(plot_dict.get('bottom_label_offset', 3))
 
         self.axis_label_font_path   = plot_dict.get('axis_label_font_path')
-        self.axis_label_font_color  = tobgr(plot_dict.get('axis_label_font_color', '0x000000'))
+        self.axis_label_font_color  = torgba(plot_dict.get('axis_label_font_color', '0x000000'))
         self.axis_label_font_size   = int(plot_dict.get('axis_label_font_size', 10)) * self.anti_alias
 
         # Make sure the formats used for the x- and y-axes are in unicode.
@@ -109,17 +109,17 @@ class GeneralPlot:
         self.rose_label             = plot_dict.get('rose_label', 'N')
         self.rose_label_font_path   = plot_dict.get('rose_label_font_path', self.bottom_label_font_path)
         self.rose_label_font_size   = int(plot_dict.get('rose_label_font_size', 10))
-        self.rose_label_font_color  = tobgr(plot_dict.get('rose_label_font_color', '0x000000'))
+        self.rose_label_font_color  = torgba(plot_dict.get('rose_label_font_color', '0x000000'))
         self.rose_line_width        = int(plot_dict.get('rose_line_width', 1))
         self.rose_color             = plot_dict.get('rose_color')
         if self.rose_color is not None:
-            self.rose_color = tobgr(self.rose_color)
+            self.rose_color = torgba(self.rose_color)
 
         # Show day/night transitions
         self.show_daynight          = to_bool(plot_dict.get('show_daynight', False))
-        self.daynight_day_color     = tobgr(plot_dict.get('daynight_day_color', '0xffffff'))
-        self.daynight_night_color   = tobgr(plot_dict.get('daynight_night_color', '0xf0f0f0'))
-        self.daynight_edge_color    = tobgr(plot_dict.get('daynight_edge_color', '0xefefef'))
+        self.daynight_day_color     = torgba(plot_dict.get('daynight_day_color', '0xffffff'))
+        self.daynight_night_color   = torgba(plot_dict.get('daynight_night_color', '0xf0f0f0'))
+        self.daynight_edge_color    = torgba(plot_dict.get('daynight_edge_color', '0xefefef'))
         self.daynight_gradient      = int(plot_dict.get('daynight_gradient', 20))
 
         # initialize the location
@@ -187,9 +187,9 @@ class GeneralPlot:
         edgecolor: color for transition between day and night
         """
         self.show_daynight = showdaynight
-        self.daynight_day_color = daycolor
-        self.daynight_night_color = nightcolor
-        self.daynight_edge_color = edgecolor
+        self.daynight_day_color = torgba(daycolor)
+        self.daynight_night_color = torgba(nightcolor)
+        self.daynight_edge_color = torgba(edgecolor)
 
     def render(self):
         """Traverses the universe of things that have to be plotted in this image, rendering
@@ -199,7 +199,7 @@ class GeneralPlot:
         # NB: In what follows the variable 'draw' is an instance of an ImageDraw object and is in pixel units.
         # The variable 'sdraw' is an instance of ScaledDraw and its units are in the "scaled" units of the plot
         # (e.g., the horizontal scaling might be for seconds, the vertical for degrees Fahrenheit.)
-        image = Image.new("RGB", (self.image_width, self.image_height), self.image_background_color)
+        image = Image.new("RGBA", (self.image_width, self.image_height), self.image_background_color)
         draw = ImageDraw.ImageDraw(image)
         draw.rectangle(((self.lmargin,self.tmargin),
                         (self.image_width - self.rmargin, self.image_height - self.bmargin)),
@@ -226,6 +226,11 @@ class GeneralPlot:
             image.thumbnail((self.image_width / self.anti_alias,
                              self.image_height / self.anti_alias),
                             Image.LANCZOS)
+
+        # Where a plot doesn't use the alpha channel, make it "RGB" so existing
+        # opaque plots are unchanged
+        if image.getextrema()[3] == (255, 255):
+            image = image.convert("RGB")
 
         return image
 
@@ -277,12 +282,11 @@ class GeneralPlot:
                 next_ = transitions[i+1] if i < len(transitions)-1 else self.xscale[1]
                 for z in range(1,nfade):
                     c = blend_hls(color2, color1, float(z)/float(nfade))
-                    rgbc = int2rgbstr(c)
                     x1 = transitions[i]-d*(nfade+1)/2+d*z
                     if last_ < x1 < next_:
                         sdraw.rectangle(((x1, self.yscale[0]),
                                          (x1+d, self.yscale[1])),
-                                        fill=rgbc)
+                                        fill=c)
                 if color1 == self.daynight_day_color:
                     color1 = self.daynight_night_color
                     color2 = self.daynight_day_color
@@ -482,7 +486,7 @@ class GeneralPlot:
         rose_image = Image.new("RGBA", (self.rose_width, self.rose_height), (0x00, 0x00, 0x00, 0x00))
         rose_draw = ImageDraw.Draw(rose_image)
 
-        fill_color = add_alpha(self.rose_color)
+        fill_color = self.rose_color
         # Draw the arrow straight up (North). First the shaft:
         rose_draw.line( ((rose_center_x, 0), (rose_center_x, self.rose_height)),
                         width = self.rose_line_width,
@@ -521,14 +525,11 @@ class GeneralPlot:
         rose_draw.text((rose_center_x - rose_label_width/2 - 1,
                         rose_center_y - rose_label_height/2 - 1),
                        self.rose_label,
-                       fill=add_alpha(self.rose_label_font_color),
+                       fill=self.rose_label_font_color,
                        font=rose_label_font,
                        anchor="lt")
 
-        # Paste the image of the arrow on to the main plot. The alpha
-        # channel of the image will be used as the mask.
-        # This will cause the arrow to overlay the background plot
-        image.paste(rose_image, self.rose_position, rose_image)
+        image.alpha_composite(rose_image, dest=self.rose_position)
 
     def _calcXScaling(self):
         """Calculates the x scaling. It will probably be specialized by
@@ -643,8 +644,8 @@ class PlotLine:
         self.line_type       = line_type
         self.marker_type     = marker_type
         self.marker_size     = marker_size
-        self.color           = color
-        self.fill_color      = fill_color
+        self.color           = torgba(color) if color is not None else None
+        self.fill_color      = torgba(fill_color) if fill_color is not None else None
         self.width           = width
         self.bar_width       = bar_width
         self.vector_rotate   = vector_rotate
@@ -671,10 +672,10 @@ def blend(c, bg, alpha_h, alpha_l, alpha_s):
        http://davidjohnstone.net/pages/lch-lab-colour-gradient-picker
        """
 
-    r1,g1,b1 = int2rgb(c)
+    r1,g1,b1,a1 = torgba(c)
     h1,l1,s1 = colorsys.rgb_to_hls(r1/255.0, g1/255.0, b1/255.0)
 
-    r2,g2,b2 = int2rgb(bg)
+    r2,g2,b2,a2 = torgba(bg)
     h2,l2,s2 = colorsys.rgb_to_hls(r2/255.0, g2/255.0, b2/255.0)
 
     # Check if either of the values is grey (saturation 0),
@@ -701,37 +702,8 @@ def blend(c, bg, alpha_h, alpha_l, alpha_s):
 
     l = alpha_l * l1 + (1 - alpha_l) * l2
     s = alpha_s * s1 + (1 - alpha_s) * s2
+    a = alpha_l * a1 + (1 - alpha_l) * a2
 
     r,g,b = colorsys.hls_to_rgb(h, l, s)
 
-    r = round(r * 255.0)
-    g = round(g * 255.0)
-    b = round(b * 255.0)
-
-    t = rgb2int(int(r),int(g),int(b))
-
-    return int(t)
-
-
-def int2rgb(x):
-    b = (x >> 16) & 0xff
-    g = (x >> 8) & 0xff
-    r = x & 0xff
-    return r,g,b
-
-
-def int2rgbstr(x):
-    return '#%02x%02x%02x' % int2rgb(x)
-
-
-def rgb2int(r,g,b):
-    return r + g*256 + b*256*256
-
-
-def add_alpha(i):
-    """Add an opaque alpha channel to an integer RGB value"""
-    r = i & 0xff
-    g = (i >> 8)  & 0xff
-    b = (i >> 16) & 0xff
-    a = 0xff    # Opaque alpha
-    return r,g,b,a
+    return int(round(r * 255.0)), int(round(g * 255.0)), int(round(b * 255.0)), int(round(a))
