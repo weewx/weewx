@@ -198,7 +198,8 @@ class StdReportEngine(threading.Thread):
                 timing_line = skin_dict.get('report_timing')
                 if timing_line:
                     # Get a ReportTiming object.
-                    timing = ReportTiming(timing_line, skin_dict, self.record['dateTime'])
+                    timing = ReportTiming(timing_line, skin_dict, self.record['dateTime'],
+                                          weewx_root=self.config_dict.get('WEEWX_ROOT', ''))
                     if timing.is_valid:
                         # Get timestamp and interval, so we can check if the
                         # report timing is triggered.
@@ -712,7 +713,7 @@ class ReportTiming:
                       replaced with numeric equivalents.
     """
 
-    def __init__(self, raw_line, skin_dict, dateTime):
+    def __init__(self, raw_line, skin_dict, dateTime, weewx_root=''):
         """Initialises a ReportTiming object.
 
         Processes raw line to produce 5 field line suitable for further
@@ -722,6 +723,8 @@ class ReportTiming:
             raw_line (str|list): The raw line to be processed.
             skin_dict (dict): The skin dictionary.
             dateTime (int|float): The timestamp to be used for the report.
+            weewx_root (str): WEEWX_ROOT, used to resolve a relative SKIN_ROOT and
+                HTML_ROOT for @createIfMissing. [Optional; default is '']
         """
 
         # initialise some properties
@@ -730,6 +733,7 @@ class ReportTiming:
         self.create_if_missing = False
         self.skin_dict = skin_dict
         self.dateTime = dateTime
+        self.weewx_root = weewx_root
 
         # To simplify error reporting keep a copy of the raw line passed to us
         # as a string. The raw line could be a list if it included any commas.
@@ -750,7 +754,11 @@ class ReportTiming:
 
         if "@createIfMissing" in line_str:
             self.create_if_missing = True
-            self.raw_line = line_str = line_str.replace(",@createIfMissing", "")
+            # Allow whitespace around the comma, eg "@monthly, @createIfMissing" given as a
+            # quoted string, which reaches us as is rather than as a list
+            line_str = ",".join(part for part in line_str.split(",")
+                                if part.strip() != "@createIfMissing").strip()
+            self.raw_line = line_str
 
         # Six special time definition 'nicknames' are supported which replace
         # the line elements with pre-determined values. These nicknames start
@@ -935,9 +943,11 @@ class ReportTiming:
         if self.is_valid and self.create_if_missing:
             # check for missing files
 
-            skin_dir = self.skin_dict["SKIN_ROOT"]
-            skin_dir = os.path.join(skin_dir, self.skin_dict["skin"])
-            html_dest_dir = self.skin_dict["HTML_ROOT"]
+            # SKIN_ROOT and HTML_ROOT may be relative to WEEWX_ROOT, and weewxd doesn't run
+            # with WEEWX_ROOT as its working directory
+            skin_dir = os.path.join(self.weewx_root, self.skin_dict["SKIN_ROOT"],
+                                    self.skin_dict["skin"])
+            html_dest_dir = os.path.join(self.weewx_root, self.skin_dict["HTML_ROOT"])
 
             if os.path.exists(skin_dir):
                 if os.path.exists(html_dest_dir):

@@ -32,6 +32,10 @@ def test_rounder():
     assert rounder(1.2345, 2) == 1.23
     assert rounder(1.2345, 0) == 1
     assert isinstance(rounder(1.2345, 0), int)
+    # Zero digits means round to a whole number, not truncate toward zero
+    assert rounder(1.6, 0) == 2
+    assert rounder(-1.6, 0) == -2
+    assert rounder([1.6, -1.6], 0) == [2, -2]
     assert rounder([1.2345, 6.73848, 4.2901], 2) == [1.23, 6.74, 4.29]
     assert rounder(complex(1.2345, -2.1191), 2) == complex(1.23, -2.12)
     assert rounder([complex(1.2345, -2.1191), complex(5.1921, 11.2092)], 2) == [
@@ -1046,6 +1050,17 @@ def test_is_iterable():
 def test_latlon_string():
     assert latlon_string(-12.3, ('N', 'S'), 'lat') == ('12', '18.00', 'S')
     assert latlon_string(-123.3, ('E', 'W'), 'long') == ('123', '18.00', 'W')
+    # Minutes that round up to 60 must carry into the degrees, so the
+    # result never holds an invalid 60.00 minutes (e.g. in a CWOP packet):
+    assert latlon_string(22.999999, ('N', 'S'), 'lat') == ('23', '00.00', 'N')
+    assert latlon_string(-22.999999, ('N', 'S'), 'lat') == ('23', '00.00', 'S')
+    assert latlon_string(179.999999, ('E', 'W'), 'lon') == ('180', '00.00', 'E')
+    # Just below the rounding threshold, minutes stay at 59.99:
+    assert latlon_string(22.9999, ('N', 'S'), 'lat') == ('22', '59.99', 'N')
+    # The carry must also work when the minutes format has a suffix that
+    # float() cannot parse, e.g. a minute mark:
+    assert latlon_string(22.999999, ('N', 'S'), 'lat',
+                         ["%02d", "%03d", "%05.2f′"]) == ('23', '00.00′', 'N')
 
 
 def test_timespanbinder_length():

@@ -290,6 +290,26 @@ location.
     
 Valid values are `1` to enable and `0` to disable. Required. Default is `0`.
 
+#### compress
+
+Set to `true` to have `rsync` compress the data during the transfer (its
+`--compress` option). This can save bandwidth on slow connections, at the cost
+of some CPU time on both ends. Default is `false`.
+
+#### ssh_options
+
+Use this option to pass on any additional command line options to the `ssh`
+command that `rsync` uses as its transport. The value is appended to the `ssh`
+command (after `-p` _port_, if `port` is set). For example
+
+```ini
+    ssh_options = "-i /home/weewx/.ssh/id_rsync -o ConnectTimeout=10"
+```
+
+This would authenticate with a specific private key, and give up if the
+connection cannot be established within 10 seconds. Default is no extra
+options.
+
 #### rsync_options
 
 Use this option to pass on any additional command line options to `rsync`. It
