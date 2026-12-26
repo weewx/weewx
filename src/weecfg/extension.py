@@ -126,10 +126,18 @@ class ExtensionEngine:
             # Download the file into a temporary file
             with tempfile.NamedTemporaryFile() as test_fd:
                 # "filename" is a string with the path to the downloaded file;
-                # "info" is an instance of http.client.HTTPMessage.
+                # "info" is an instance of http.client.HTTPMessage. It contains a header with the
+                # downloaded file name.
                 filename, info = urllib.request.urlretrieve(extension_path, test_fd.name)
                 downloaded_name = info.get_filename()
                 if not downloaded_name:
+                    # No header, so no downloaded file name. Fall back to the last component of the
+                    # final (post-redirect) URL
+                    with urllib.request.urlopen(extension_path) as resp:
+                        final_url = resp.geturl()
+                    downloaded_name = os.path.basename(urllib.parse.urlparse(final_url).path)
+                if not downloaded_name:
+                    # We still don't have a valid downloaded file name. Raise an error.
                     raise IOError(f"Unknown extension type found at '{extension_path}'")
                 # Something like weewx-loopdata-3.3.2.zip
                 if downloaded_name.endswith('.zip'):

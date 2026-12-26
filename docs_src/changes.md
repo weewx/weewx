@@ -35,6 +35,9 @@ Fixed problem when rounding negative numbers.
 Added the ability to specify an 'alpha' channel to RGB numbers. 
 [PR #1245](https://github.com/weewx/weewx/pull/1245)
 
+Fixed problem when downloading and installing extensions from GitHub with a 
+`raw` component in their URL.
+
 
 ### 5.6.0 21-Nov-2026
 
