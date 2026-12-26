@@ -31,6 +31,19 @@ The chart itself will have a background color of `#d8d8d8` (a little darker
 gray), and the gridlines will be `#a0a0a0` (still darker). The other options
 farther down (not shown) will also apply to all plots.
 
+Any color option can include an alpha (transparency) channel, written as
+`#RRGGBBAA` or `#RGBA`, where `00` is fully transparent and `ff` is fully opaque.
+For example, this produces a PNG with a transparent background and a faintly
+tinted chart area:
+
+``` ini
+[ImageGenerator]
+    ...
+    image_background_color = "#00000000"
+    chart_background_color = "#ffffff40"
+    ...
+```
+
 ## Time periods
 
 After the "global" options at the top of section `[ImageGenerator]`, comes a

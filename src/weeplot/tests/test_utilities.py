@@ -156,3 +156,17 @@ def test_tobgr():
     assert tobgr(0xf1f2f3) == 0xf1f2f3, "Test BGR int"
     with pytest.raises(ValueError):
         tobgr("#f1f2fk")
+
+
+def test_torgba():
+    """Test the function torgba()"""
+    assert torgba("red") == (0xff, 0x00, 0x00, 0xff), "Test color name"
+    assert torgba("#f1f2f3") == (0xf1, 0xf2, 0xf3, 0xff), "Test RGB string"
+    assert torgba("#f1f2f380") == (0xf1, 0xf2, 0xf3, 0x80), "Test RGBA string"
+    assert torgba("#0000") == (0, 0, 0, 0), "Test short RGBA string"
+    assert torgba("0xf1f2f3") == (0xf3, 0xf2, 0xf1, 0xff), "Test BGR string"
+    assert torgba("0x00f1f2f3") == (0xf3, 0xf2, 0xf1, 0xff), "Test zero-padded BGR string is opaque"
+    assert torgba(0xf1f2f3) == (0xf3, 0xf2, 0xf1, 0xff), "Test BGR int"
+    assert torgba((1, 2, 3)) == (1, 2, 3, 255), "Test RGB tuple"
+    with pytest.raises(ValueError):
+        torgba("#f1f2fk")
