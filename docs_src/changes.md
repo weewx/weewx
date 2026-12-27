@@ -32,6 +32,9 @@ Fixed problem when rounding negative numbers.
 Fixed problem when downloading and installing extensions from GitHub with a 
 `raw` component in their URL.
 
+Do not save old config file when doing a dry run of a config upgrade.
+Fixes [Issue #1246](https://github.com/weewx/weewx/issues/1246)
+
 
 ### 5.6.0 21-Nov-2026
 

@@ -961,11 +961,14 @@ def station_upgrade(config_dict, dist_config_path=None, examples_root=None,
 
         weecfg.update_config.update_and_merge(config_dict, dist_config_dict)
         print(f"Finished upgrading configuration file {config_path}")
-        print(f"Saving configuration file {config_path}")
-        # Save the updated config file with backup
-        backup_path = weecfg.save(config_dict, config_path, not no_backup)
-        if backup_path:
-            print(f"Saved old configuration file as {backup_path}")
+        if dry_run:
+            print("This was a dry run. The new configuration file was not saved.")
+        else:
+            print(f"Saving configuration file {config_path}")
+            # Save the updated config file with backup
+            backup_path = weecfg.save(config_dict, config_path, not no_backup)
+            if backup_path:
+                print(f"Saved old configuration file as {backup_path}")
 
     if 'skins' in what:
         upgrade_skins(config_dict, skin_root=skin_root, dry_run=dry_run)
@@ -981,9 +984,6 @@ def station_upgrade(config_dict, dist_config_path=None, examples_root=None,
             print(f"Finished upgrading utilities directory at {util_dir}")
         else:
             print("Could not upgrade the utilities directory.")
-
-    if dry_run:
-        print("This was a dry run. Nothing was actually done.")
 
 
 def upgrade_skins(config_dict, skin_root=None, dry_run=False):

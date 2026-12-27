@@ -10,6 +10,8 @@ import os
 import shutil
 import sys
 import tempfile
+import urllib.parse
+import urllib.request
 
 import configobj
 
@@ -120,40 +122,32 @@ class ExtensionEngine:
 
         # Figure out what extension_path is
         if extension_path.startswith('http'):
-            # It's an URL. Download, then install
-            import urllib.request
-            import tempfile
-            # Download the file into a temporary file
+            # It's an URL. Download into a temporary file, then extract from that.
             with tempfile.NamedTemporaryFile() as test_fd:
-                # "filename" is a string with the path to the downloaded file;
-                # "info" is an instance of http.client.HTTPMessage. It contains a header with the
-                # downloaded file name.
-                filename, info = urllib.request.urlretrieve(extension_path, test_fd.name)
-                downloaded_name = info.get_filename()
-                if not downloaded_name:
-                    # No header, so no downloaded file name. Fall back to the last component of the
-                    # final (post-redirect) URL
-                    with urllib.request.urlopen(extension_path) as resp:
-                        final_url = resp.geturl()
-                    downloaded_name = os.path.basename(urllib.parse.urlparse(final_url).path)
+                with urllib.request.urlopen(extension_path) as resp:
+                    # Stream the body into the temporary file
+                    shutil.copyfileobj(resp, test_fd)
+                    test_fd.flush()
+                    # resp.headers is an instance of http.client.HTTPMessage. It may contain a
+                    # header with the downloaded file name.
+                    downloaded_name = resp.headers.get_filename()
+                    if not downloaded_name:
+                        # No header, so no downloaded file name. Fall back to the last component
+                        # of the final (post-redirect) URL
+                        downloaded_name = os.path.basename(
+                            urllib.parse.urlparse(resp.geturl()).path)
                 if not downloaded_name:
                     # We still don't have a valid downloaded file name. Raise an error.
                     raise IOError(f"Unknown extension type found at '{extension_path}'")
                 # Something like weewx-loopdata-3.3.2.zip
-                if downloaded_name.endswith('.zip'):
-                    filetype = 'zip'
-                else:
-                    filetype = 'tar'
+                filetype = 'zip' if downloaded_name.endswith('.zip') else 'tar'
                 extension_name = self._install_from_file(test_fd.name, filetype, extra_args)
         elif not os.path.exists(extension_path):
             raise InstallError(f"Path {extension_path} does not exist.")
         elif os.path.isfile(extension_path):
             # It's a file. Figure out what kind, then install. If it's not a zipfile, assume
             # it's a tarfile.
-            if extension_path.endswith('.zip'):
-                filetype = 'zip'
-            else:
-                filetype = 'tar'
+            filetype = 'zip' if extension_path.endswith('.zip') else 'tar'
             extension_name = self._install_from_file(extension_path, filetype, extra_args)
         elif os.path.isdir(extension_path):
             # It's a directory. Install directly.
