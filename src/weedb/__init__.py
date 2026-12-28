@@ -260,17 +260,32 @@ class Transaction:
         self.connection = connection
         self.cursor = self.connection.cursor()
 
-    def __enter__(self):
-        self.connection.begin()
-        return self.cursor
-
-    def __exit__(self, etyp, einst, etb):  # @UnusedVariable
-        if etyp is None:
-            self.connection.commit()
-        else:
-            self.connection.rollback()
+    def _close_cursor(self):
         try:
             self.cursor.close()
         except DatabaseError:
             pass
+
+    def __enter__(self):
+        try:
+            self.connection.begin()
+        except BaseException:
+            self._close_cursor()
+            raise
+        return self.cursor
+
+    def __exit__(self, etyp, einst, etb):  # @UnusedVariable
+        try:
+            if etyp is None:
+                try:
+                    self.connection.commit()
+                except BaseException:
+                    # A failed commit can leave the transaction active. Roll it
+                    # back so the connection can be reused once the cause clears.
+                    self.connection.rollback()
+                    raise
+            else:
+                self.connection.rollback()
+        finally:
+            self._close_cursor()
 

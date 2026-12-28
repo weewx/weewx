@@ -230,6 +230,39 @@ class TestSqlite(Common):
             _v = _connect.get_variable('foo')
             assert _v is None
 
+    def test_failed_commit_rolls_back(self):
+        # If a commit fails (for example, because the database is locked), the
+        # transaction must be rolled back so that a later retry can start a new
+        # transaction instead of failing with "cannot start a transaction
+        # within a transaction".
+        import sqlite3
+        weedb.create(self.db_dict)
+        with weedb.connect(self.db_dict) as _connect:
+            _connect.execute("CREATE TABLE test1 (dateTime INTEGER NOT NULL PRIMARY KEY, x REAL)")
+
+        reader = sqlite3.connect(self.db_dict['database_name'])
+        worker = weedb.connect(dict(self.db_dict, timeout='0'))
+        try:
+            reader.execute("BEGIN")
+            reader.execute("SELECT * FROM test1").fetchall()
+
+            with pytest.raises(weedb.DatabaseLockedError):
+                with weedb.Transaction(worker) as _cursor:
+                    _cursor.execute("INSERT INTO test1 (dateTime, x) VALUES (?, ?)", (1, 1.0))
+
+            assert not worker.connection.in_transaction
+            reader.rollback()
+
+            # The same connection can now be used for a retry.
+            with weedb.Transaction(worker) as _cursor:
+                _cursor.execute("INSERT INTO test1 (dateTime, x) VALUES (?, ?)", (1, 1.0))
+            with worker.cursor() as _cursor:
+                _cursor.execute("SELECT dateTime, x FROM test1")
+                assert _cursor.fetchall() == [(1, 1.0)]
+        finally:
+            reader.close()
+            worker.close()
+
 
 @pytest.mark.skipif(os.environ.get('WEEWX_TEST_MYSQL', '1') == '0',
                     reason="MySQL testing disabled via WEEWX_TEST_MYSQL=0")
