@@ -260,17 +260,44 @@ class Transaction:
         self.connection = connection
         self.cursor = self.connection.cursor()
 
+    def _w56_close(self):
+        try: self.cursor.close()
+        except DatabaseError: pass
+
     def __enter__(self):
-        self.connection.begin()
+        try:
+            self.connection.begin()
+        except BaseException:
+            self._w56_close()
+            raise
         return self.cursor
 
-    def __exit__(self, etyp, einst, etb):  # @UnusedVariable
-        if etyp is None:
-            self.connection.commit()
-        else:
-            self.connection.rollback()
+    def __exit__(self, typ, exc, tb):
         try:
-            self.cursor.close()
-        except DatabaseError:
-            pass
-
+            if typ is None:
+                try:
+                    self.connection.commit()
+                except BaseException as original:
+                    try:
+                        self.connection.rollback()
+                    except BaseException as cleanup:
+                        original.add_note('Rollback failed: ' + repr(cleanup))
+                        try:
+                            self.connection.close()
+                        except BaseException as failure:
+                            original.add_note('Close failed: ' + repr(failure))
+                    raise
+            else:
+                try:
+                    self.connection.rollback()
+                except BaseException as cleanup:
+                    if exc is not None:
+                        exc.add_note('Rollback failed: ' + repr(cleanup))
+                    try:
+                        self.connection.close()
+                    except BaseException:
+                        pass
+                    if exc is None:
+                        raise
+        finally:
+            self._w56_close()
