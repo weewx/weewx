@@ -10,13 +10,16 @@ import http.client
 import os
 import queue
 import time
+import urllib.error
 import urllib.parse
 from unittest import mock
 
 import pytest
 
 import weewx
+import weewx.engine
 import weewx.restx
+from weectllib import rest_actions
 
 os.environ['TZ'] = 'America/Los_Angeles'
 time.tzset()
@@ -340,6 +343,138 @@ class TestWunderground:
 
         assert service.archive_thread.server_url == custom_url
         assert service.loop_thread.server_url == custom_url
+
+
+class TestWOWBE:
+    """Test uploads to the Belgian WOW-BE site"""
+
+    station = '6a571450-df53-e611-9401-0003ff5987fd'
+    password = 'some password'
+
+    @staticmethod
+    def get_thread():
+        """Construct a WOWBEThread that does not use a database"""
+        return weewx.restx.WOWBEThread(queue.Queue(),
+                                       manager_dict=None,
+                                       station=TestWOWBE.station,
+                                       password=TestWOWBE.password,
+                                       server_url=weewx.restx.StdWOWBE.archive_url,
+                                       protocol_name='WOW-BE')
+
+    @staticmethod
+    def get_service(wowbe_options):
+        """Construct a StdWOWBE service with the thread start and manager mocked"""
+        config_dict = configobj.ConfigObj()
+        config_dict['StdRESTful'] = {'WOW-BE': {'station': TestWOWBE.station,
+                                                'password': TestWOWBE.password}}
+        config_dict['StdRESTful']['WOW-BE'].update(wowbe_options)
+        with mock.patch('weewx.manager.get_manager_dict_from_config', return_value=None):
+            with mock.patch.object(weewx.restx.WOWBEThread, 'start') as archive_start:
+                service = weewx.restx.StdWOWBE(mock.Mock(), config_dict)
+        return service, archive_start
+
+    def test_format_url(self):
+        """Check the URL, including all the types that WOW-BE accepts"""
+        record = dict(get_record(),
+                      pressure=29.5, altimeter=30.05, radiation=500.0, outHumidity=65.0,
+                      windSpeed=5.0, windDir=180.0, windGust=10.0, windGustDir=190.0,
+                      dewpoint=10.0, hourRain=0.05, dayRain=0.125)
+        url = TestWOWBE.get_thread().format_url(record)
+
+        base, query = url.split('?')
+        assert base == 'https://wow.meteo.be/api/v2/send'
+        # Types 'barometer' and 'inTemp' are not sent. Parameter 'baromin' is the altimeter.
+        assert urllib.parse.parse_qs(query) == {
+            'action': ['updateraw'],
+            'siteid': [TestWOWBE.station],
+            'siteAuthenticationKey': [TestWOWBE.password],
+            'softwaretype': ['weewx-%s' % weewx.__version__],
+            'dateutc': ['2018-03-22 07:00:00'],
+            'absbaromin': ['29.500'],
+            'baromin': ['30.050'],
+            'solarradiation': ['500.00'],
+            'tempf': ['20.0'],
+            'humidity': ['65'],
+            'windspeedmph': ['5'],
+            'winddir': ['180'],
+            'windgustmph': ['10'],
+            'windgustdir': ['190'],
+            'dewptf': ['10.0'],
+            'rainin': ['0.05'],
+            'dailyrainin': ['0.125'],
+        }
+
+    def test_null_values(self):
+        """Null values should not appear in the URL"""
+        url = TestWOWBE.get_thread().format_url(dict(get_record(), outTemp=None))
+        assert 'tempf' not in url
+
+    @pytest.mark.parametrize('code, expected', [
+        (403, weewx.restx.BadLogin),
+        (400, weewx.restx.FailedPost),
+        (429, weewx.restx.FailedPost),
+        (500, weewx.restx.FailedPost),
+    ])
+    def test_http_errors(self, code, expected):
+        """A 403 signals a bad login. Any other error is a failed post."""
+        error = urllib.error.HTTPError(weewx.restx.StdWOWBE.archive_url, code, 'oops', {}, None)
+        with mock.patch('weewx.restx.urllib.request.urlopen', side_effect=error):
+            with pytest.raises(expected):
+                TestWOWBE.get_thread().post_request(mock.Mock())
+
+    def test_service(self):
+        """An enabled service starts a thread, and queues new archive records for it"""
+        service, archive_start = TestWOWBE.get_service({'enable': True})
+
+        archive_start.assert_called_once()
+        assert isinstance(service.archive_thread, weewx.restx.WOWBEThread)
+        assert service.archive_thread.protocol_name == 'WOW-BE'
+        assert service.archive_thread.station == TestWOWBE.station
+        assert service.archive_thread.server_url == 'https://wow.meteo.be/api/v2/send'
+
+        record = get_record()
+        service.new_archive_record(mock.Mock(record=record))
+        assert service.archive_queue.get_nowait() is record
+
+    def test_service_not_enabled(self):
+        """A service that is not enabled does not start a thread"""
+        service, archive_start = TestWOWBE.get_service({'enable': False})
+        archive_start.assert_not_called()
+        assert not hasattr(service, 'archive_thread')
+
+
+class TestWOW:
+    """The UK WOW site has closed, but older configuration files still refer to StdWOW."""
+
+    @pytest.mark.parametrize('wow_options, should_warn', [
+        ({'enable': True, 'station': '12345678', 'password': '123456'}, True),
+        ({'enable': False, 'station': '12345678', 'password': '123456'}, False),
+        ({'enable': True, 'station': 'replace_me', 'password': 'replace_me'}, False),
+        # No [[WOW]] section at all:
+        (None, False),
+    ])
+    def test_old_config(self, wow_options, should_warn):
+        """An old configuration can load StdWOW, but it does nothing except perhaps warn"""
+        config_dict = configobj.ConfigObj()
+        config_dict['Station'] = {'latitude': 45.0, 'longitude': -122.0, 'altitude': ['100', 'foot']}
+        config_dict['StdRESTful'] = {}
+        if wow_options is not None:
+            config_dict['StdRESTful']['WOW'] = wow_options
+        config_dict['Engine'] = {
+            'Services': {'xtype_services': [], 'restful_services': 'weewx.restx.StdWOW'}}
+
+        with mock.patch('weewx.restx.log.warning') as mock_logwarn:
+            # Load it the same way that weewxd does
+            engine = weewx.engine.DummyEngine(config_dict)
+        try:
+            assert mock_logwarn.call_count == int(should_warn)
+            # This is what 'weectl rest' uses to list and select services
+            (_, name, service), = rest_actions._build_service_map(engine, config_dict)
+            assert name == 'WOW'
+            assert type(service) is weewx.restx.StdWOW
+            assert not rest_actions._is_enabled(service)
+        finally:
+            engine.shutDown()
 
 
 @pytest.mark.parametrize('temp, expected', [

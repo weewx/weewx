@@ -44,6 +44,11 @@ Fixes [Issue #1246](https://github.com/weewx/weewx/issues/1246).
 Fixed problem where a failed commit leaves a transaction active and defeats
 retries. Fixes [Issue #1247](https://github.com/weewx/weewx/issues/1247). 
 
+Removed the uploader for the UK Met Office's Weather Observations Website (WOW),
+which has closed. Uploads to the Belgian site, WOW-BE, are not affected. Old
+configuration files that refer to `weewx.restx.StdWOW` will continue to work, but
+nothing will be uploaded.
+
 
 ### 5.6.0 21-Nov-2026
 

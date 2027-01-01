@@ -240,7 +240,7 @@ install of WeeWX includes the following services:
     </tr>
     <tr>
         <td class="code first_col">weewx.restx.StdStationRegistry<br/> weewx.restx.StdWunderground<br/>
-            weewx.restx.StdPWSweather<br/> weewx.restx.StdCWOP<br/> weewx.restx.StdWOW<br/>weewx.restx.StdAWEKAS
+            weewx.restx.StdPWSweather<br/> weewx.restx.StdCWOP<br/> weewx.restx.StdWOWBE<br/>weewx.restx.StdAWEKAS
         </td>
         <td>Various <a href="https://en.wikipedia.org/wiki/Representational_State_Transfer"> RESTful services</a>
             (simple stateless client-server protocols), such as the Weather Underground, CWOP, etc. Each

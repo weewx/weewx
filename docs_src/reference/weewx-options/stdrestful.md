@@ -7,7 +7,6 @@ services such as:
 * [Weather Underground](https://www.wunderground.com/)
 * [PWSweather.com](https://www.pwsweather.com/)
 * [CWOP](http://www.wxqa.com/)
-* [British Weather Observations Website (WOW)](https://wow.metoffice.gov.uk/)
 * [WOW-BE](https://wow.meteo.be)
 * [Automatisches Wetterkarten System (AWEKAS)](https://www.awekas.at/)
 
@@ -244,61 +243,10 @@ The interval in seconds between posts. Setting this value to zero will cause
 every archive record to be posted. Optional. Default is zero.
 
 
-## [[WOW]]
-WeeWX can send your current data to the
-[British Weather Observations Website (WOW)](https://wow.metoffice.gov.uk/)
-service. If you wish to do this, set the option `enable` to `true`, then set
-options `station` and `password` appropriately. Read [Importing Weather Data
-into WOW](https://wow.metoffice.gov.uk/support/dataformats#automatic) on how
-to find your site's username and how to set the password for your site. When
-you are done, it will look something like this:
-
-``` ini
-[StdRestful]
-    [[WOW]]
-        enable = true
-        station = 12345678
-        password = XXX
-```
-
-#### enable
-
-Set to `true` to enable posting to WOW. Optional. Default is `false`.
-
-#### station
-
-Set to your WOW station ID (e.g., `12345678` for Pre June 1996 sites, or
-`6a571450-df53-e611-9401-0003ff5987fd` for later ones). Required.
-
-#### password
-
-Set to your WOW Authentication Key. Required. This is not the same as your
-WOW user password. It is a 6 digit numerical PIN, unique for your station.
-
-#### log_success
-
-If you set a value here, it will apply only to logging for WOW.
-
-#### log_failure
-
-If you set a value here, it will apply only to logging for WOW.
-
-#### retry_login
-
-How long to wait in seconds before retrying a bad login. Default is `3600`
-(one hour).
-
-#### post_interval
-
-The interval in seconds between posts. Setting this value to zero will cause
-every archive record to be posted. Optional. Default is zero.
-
-
 ## [[WOW-BE]] 
 
 WeeWX can send your current data to [WOW-BE](https://wow.meteo.be), a service
-similar to that of the [British Weather Observations Website (WOW)](https://wow.metoffice.gov.uk/),
-but operated by the Royal Meteorological Institute of Belgium. While
+operated by the Royal Meteorological Institute of Belgium. While
 they are specifically interested in data from weather stations in Belgium,
 they are also happy for weather stations globally to upload as well. If you
 wish to do this, set the option `enable` to `true`, then set options `station`
@@ -332,11 +280,11 @@ it's highly recommended you set a more complex password instead.
 
 #### log_success
 
-If you set a value here, it will apply only to logging for WOW.
+If you set a value here, it will apply only to logging for WOW-BE.
 
 #### log_failure
 
-If you set a value here, it will apply only to logging for WOW.
+If you set a value here, it will apply only to logging for WOW-BE.
 
 #### retry_login
 

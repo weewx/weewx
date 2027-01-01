@@ -58,30 +58,6 @@ response body with the following:
    </html>
    ```
 
-## WOW (checked 6-Mar-2019)
-* If all is OK, it responds with a code of 200, and an empty JSON response body:
-   ```
-   {}
-   ```
-
-* If a valid station ID is given, but a bad password, it responds with a code of 403, and a
-response body with the following:
-   ```
-   You do not have permission to view this directory or page.
-   ```
-
-* If the GET is garbled (e.g., a bad date), it responds with code 400, and response body
-with the following:
-   ```
-   Bad Request
-   ```
-   
-* If a post is done too soon (or, has already been seen, or is out of date --- not sure), it responds with code 429 ("Too many requests"), and a response body with the
-following
-   ```
-   The custom error module does not recognize this error.
-   ```
-   
 ## AWEKAS (checked 6-Mar-2019)
 * If all is OK, it responds with a code of 200, and a response body with a simple `OK`.
 

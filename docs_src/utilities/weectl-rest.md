@@ -4,7 +4,7 @@ Use the `weectl` subcommand `rest` to list the configured RESTful upload
 services, and to force an upload on demand.
 
 RESTful services are the uploaders that publish your data to online weather
-networks, such as the Weather Underground, CWOP, PWSWeather, WOW, AWEKAS, and
+networks, such as the Weather Underground, CWOP, PWSWeather, WOW-BE, AWEKAS, and
 the WeeWX station registry. They are configured in the `[StdRESTful]` section of
 `weewx.conf`.
 
@@ -32,7 +32,7 @@ StationRegistry         N      weewx.restx.StdStationRegistry
 Wunderground            Y      weewx.restx.StdWunderground
 PWSweather              N      weewx.restx.StdPWSweather
 CWOP                    N      weewx.restx.StdCWOP
-WOW                     N      weewx.restx.StdWOW
+WOWBE                   N      weewx.restx.StdWOWBE
 AWEKAS                  N      weewx.restx.StdAWEKAS
 ```
 

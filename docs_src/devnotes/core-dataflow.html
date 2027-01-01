@@ -324,7 +324,6 @@ const SVC_DEFS = [
   { id: 'StdWunderground', g: 4, mod: 'weewx.restx', proto: 'Wunderground-PWS', host: 'weatherstation.wunderground.com' },
   { id: 'StdPWSweather', g: 4, mod: 'weewx.restx', proto: 'PWSWeather', host: 'pwsupdate.pwsweather.com' },
   { id: 'StdCWOP', g: 4, mod: 'weewx.restx', proto: 'CWOP', host: 'cwop.aprs.net:14580', interval: 600 },
-  { id: 'StdWOW', g: 4, mod: 'weewx.restx', proto: 'WOW', host: 'wow.metoffice.gov.uk' },
   { id: 'StdWOWBE', g: 4, mod: 'weewx.restx', proto: 'WOW-BE', host: 'wow.meteo.be' },
   { id: 'StdAWEKAS', g: 4, mod: 'weewx.restx', proto: 'AWEKAS', host: 'data.awekas.at' },
   { id: 'StdPrint', g: 5, mod: 'weewx.engine' },
@@ -1560,7 +1559,7 @@ async function processLifecycle() {
 // =====================================================================================
 function defaultConf() {
   return { station: 'Simulator', target_unit: US, calib: true, rapidfire: false, log_events: false,
-    rest: { StdStationRegistry: false, StdWunderground: true, StdPWSweather: false, StdCWOP: true, StdWOW: false, StdWOWBE: false, StdAWEKAS: true },
+    rest: { StdStationRegistry: false, StdWunderground: true, StdPWSweather: false, StdCWOP: true, StdWOWBE: false, StdAWEKAS: true },
     reports: { SeasonsReport: true, SmartphoneReport: false, MobileReport: false, StandardReport: false, FTP: false, RSYNC: false } };
 }
 const cloneConf = c => JSON.parse(JSON.stringify(c));

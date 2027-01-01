@@ -75,6 +75,19 @@ week, month, or year. However, they are configured differently.
 
 More details on [cumulative plots](./custom/image-generator#cumulative-plots) in the Customization Guide.
 
+### The WOW uploader has been removed
+
+The UK Met Office has closed its Weather Observations Website (WOW), so WeeWX no
+longer uploads to it. The Belgian site, [WOW-BE](https://wow.meteo.be), is not
+affected.
+
+You do not have to change your configuration file. Service `weewx.restx.StdWOW`
+still exists, but it does nothing except log a warning if `[[WOW]]` is enabled.
+If you wish to clean up your `weewx.conf`, delete the stanza `[[WOW]]` under
+`[StdRESTful]`, and remove `weewx.restx.StdWOW` from the option
+`restful_services`.
+
+
 ## Upgrading to V5.6
 
 ### XTypes with their own `get_aggregate()`

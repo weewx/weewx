@@ -48,7 +48,6 @@ Support for many online weather services, including:
 * The Weather Underground
 * CWOP
 * PWSweather
-* WOW
 * WOW-BE
 * AWEKAS
 * Windy

@@ -91,33 +91,11 @@ For configuration details consult the
 [`[[PWSweather]]`](../reference/weewx-options/stdrestful#pwsweather)
 section of the Reference Guide.
 
-### WOW 
-Posts your weather data to the [WOW service](https://wow.metoffice.gov.uk).
-
-This legacy uploader supports the Met Office Weather Observations
-Website (WOW), which is being decommissioned beginning in January
-2026.
-
-From their web site:
-
-_After more than a decade of supporting crowd-sourced weather observations
-and citizen science, the Met Office will begin retiring the Weather
-Observations Website (WOW) from January, with full decommissioning
-planned for late 2026.....there will be no direct replacement for WOW
- in the UK._
-
-This is disabled by default.
-
-For configuration details consult the
-[`[[WOW]]`](../reference/weewx-options/stdrestful#wow)
-section of the Reference Guide.
-
 ### WOW-BE
 Posts your weather data to the [WOW-BE service](https://wow.meteo.be).
 
-This is a relaunched variant of the legacy WOW service above, with a
-stated goal to have more open software and data according to their
-web site.
+WOW-BE is operated by the Royal Meteorological Institute of Belgium. According
+to their web site, their goal is to have more open software and data.
 
 This is disabled by default.
 

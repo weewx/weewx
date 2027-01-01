@@ -48,8 +48,8 @@ log_success = false
     [[Wunderground]]
         log_success = false     # Wunderground will not be logged
         ...
-    [[WOW]]
-        log_success = true      # WOW will be logged
+    [[PWSweather]]
+        log_success = true      # PWSweather will be logged
         ...
     [[CWOP]]
                                 # CWOP will be logged (inherits from [StdRESTful])
@@ -63,7 +63,7 @@ operations _will_ be logged, unless set otherwise by an individual service.
 Looking at the individual services, successful operations for
 
 * `Wunderground` will not be logged (set explicitly)
-* `WOW` will be logged (set explicitly)
+* `PWSweather` will be logged (set explicitly)
 * `CWOP` will be logged (inherits from `StdRESTful`)
 
 ## Boolean values

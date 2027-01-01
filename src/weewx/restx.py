@@ -50,7 +50,7 @@ should only have to implement a few functions. In particular,
    and is responsible for performing the HTTP GET or POST. The default version
    simply uses urllib.request.urlopen(request) and returns the result. If the
    post could raise an unusual exception, override this function and catch the
-   exception. See the WOWThread implementation for an example.
+   exception. See the WOWBEThread implementation for an example.
    
  - check_response(self, response). After an HTTP request gets posted, the
    webserver sends back a "response." This response may contain clues
@@ -264,7 +264,7 @@ class RESTThread(threading.Thread):
         it checks for existence. If not there, then the database is used to add it. This works for:
           - WeatherUnderground
           - PWSweather
-          - WOW
+          - WOW-BE
           - CWOP
 
         It can be overridden and specialized for additional protocols.
@@ -1089,12 +1089,14 @@ class AmbientLoopThread(AmbientThread):
         return _record
 
 
-class WOWThread(AmbientThread):
-    """Class for posting to the WOW variant of the Ambient protocol."""
+class WOWBEThread(AmbientThread):
+    """Class for posting to WOW-BE, which uses a variant of the Ambient protocol."""
 
     # Types and formats of the data to be published:
     _FORMATS = {'dateTime': 'dateutc=%s',
-                'barometer': 'baromin=%.3f',
+                'pressure': 'absbaromin=%.3f',
+                'altimeter': 'baromin=%.3f',
+                'radiation': 'solarradiation=%.2f',
                 'outTemp': 'tempf=%.1f',
                 'outHumidity': 'humidity=%.0f',
                 'windSpeed': 'windspeedmph=%.0f',
@@ -1106,14 +1108,14 @@ class WOWThread(AmbientThread):
                 'dayRain': 'dailyrainin=%.3f'}
 
     def format_url(self, record):
-        """Return an URL for posting using WOW's version of the Ambient
+        """Return an URL for posting using WOW-BE's version of the Ambient
         protocol.
 
         Args:
             record (dict): A weewx record.
 
         Returns:
-            str: An url that can be used to post using the WOW protocol.
+            str: An url that can be used to post using the WOW-BE protocol.
         """
 
         record = weewx.units.to_US(record)
@@ -1149,7 +1151,7 @@ class WOWThread(AmbientThread):
         return _url
 
     def post_request(self, request, data=None):  # @UnusedVariable
-        """Version of post_request() for the WOW protocol, which
+        """Version of post_request() for the WOW-BE protocol, which
         uses a response error code to signal a bad login.
 
         Args:
@@ -1162,7 +1164,7 @@ class WOWThread(AmbientThread):
         try:
             _response = urllib.request.urlopen(request, timeout=self.timeout)
         except urllib.error.HTTPError as e:
-            # WOW signals a bad login with an HTML Error 403 code:
+            # WOW-BE signals a bad login with an HTML Error 403 code:
             if e.code == 403:
                 raise BadLogin(e)
             elif e.code >= 400:
@@ -1172,35 +1174,17 @@ class WOWThread(AmbientThread):
         else:
             return _response
 
-class WOWBEThread(WOWThread):
-    """Class for posting to RMI's WOW variant of the WOW protocol."""
 
-    # Types and formats of the data to be published:
-    _FORMATS = {'dateTime': 'dateutc=%s',
-                'pressure': 'absbaromin=%.3f',
-                'altimeter': 'baromin=%.3f',
-                'radiation': 'solarradiation=%.2f',
-                'outTemp': 'tempf=%.1f',
-                'outHumidity': 'humidity=%.0f',
-                'windSpeed': 'windspeedmph=%.0f',
-                'windDir': 'winddir=%.0f',
-                'windGust': 'windgustmph=%.0f',
-                'windGustDir': 'windgustdir=%.0f',
-                'dewpoint': 'dewptf=%.1f',
-                'hourRain': 'rainin=%.2f',
-                'dayRain': 'dailyrainin=%.3f'}
+class StdWOWBE(StdRESTful):
+    """Upload to WOW-BE, operated by the Royal Meteorological Institute of Belgium (RMI).
 
-class StdWOW(StdRESTful):
-    """Upload using the UK Met Office's WOW protocol.
-
-    For details of the WOW upload protocol, see
-    https://wow.metoffice.gov.uk/support/dataformats#dataFileUpload
+    For details of the WOW-BE upload protocol, see
+    https://wow.meteo.be/docs/api/#/operations/send.wow
     """
 
-    # The URL used by WOW:
-    archive_url = "https://wow.metoffice.gov.uk/automaticreading"
-    protocol_name = "WOW"
-    Thread = WOWThread
+    # The URL used by WOW-BE:
+    archive_url = "https://wow.meteo.be/api/v2/send"
+    protocol_name = "WOW-BE"
 
     def __init__(self, engine, config_dict):
         super().__init__(engine, config_dict)
@@ -1216,9 +1200,9 @@ class StdWOW(StdRESTful):
 
         _ambient_dict.setdefault('server_url', self.archive_url)
         self.archive_queue = queue.Queue()
-        self.archive_thread = self.Thread(self.archive_queue, _manager_dict,
-                                        protocol_name=self.protocol_name,
-                                        **_ambient_dict)
+        self.archive_thread = WOWBEThread(self.archive_queue, _manager_dict,
+                                          protocol_name=self.protocol_name,
+                                          **_ambient_dict)
         self.archive_thread.start()
         self.bind(weewx.NEW_ARCHIVE_RECORD, self.new_archive_record)
         log.info("%s: Data for station %s will be posted to %s",
@@ -1227,17 +1211,22 @@ class StdWOW(StdRESTful):
     def new_archive_record(self, event):
         self.archive_queue.put(event.record)
 
-class StdWOWBE(StdWOW):
-    """Upload using the RMI's WOW protocol.
 
-    For details of the WOW upload protocol, see
-    https://wow.meteo.be/docs/api/#/operations/send.wow
+class StdWOW(StdRESTful):
+    """Does nothing. The UK Met Office's WOW site has closed.
+
+    This class is retained only because older configuration files still list it in option
+    'restful_services'. Without it, they would prevent weewxd from starting.
     """
 
-    # The URL used by WOW:
-    archive_url = "https://wow.meteo.be/api/v2/send"
-    protocol_name = "WOW-BE"
-    Thread = WOWBEThread
+    def __init__(self, engine, config_dict):
+        super().__init__(engine, config_dict)
+
+        # Warn only those users who had enabled the service.
+        if get_site_dict(config_dict, 'WOW', 'station', 'password') is not None:
+            log.warning("WOW: The UK Met Office's WOW site has closed. Data will not be posted. "
+                        "Remove 'weewx.restx.StdWOW' from option 'restful_services'.")
+
 
 # ==============================================================================
 #                    CWOP
